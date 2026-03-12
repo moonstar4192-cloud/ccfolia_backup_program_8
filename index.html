@@ -1,0 +1,2154 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>코코포리아 백업 → EPUB 변환기</title>
+  <style>
+    :root {
+      --bg: #141414;
+      --panel: #1d1d1d;
+      --panel-2: #262626;
+      --line: rgba(255,255,255,.08);
+      --text: #f4f4f4;
+      --muted: #a7a7a7;
+      --soft: #d7d7d7;
+      --accent: #8ab4ff;
+      --danger: #ff8a8a;
+      --ok: #90d49b;
+      --mint: #bff6dd;
+      --mint-deep: #9feccf;
+      --orange: #ff9b3d;
+      --shadow: 0 10px 30px rgba(0,0,0,.28);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      background: linear-gradient(180deg, #111 0%, #171717 100%);
+      color: var(--text);
+    }
+    .app { max-width: 1480px; margin: 0 auto; padding: 24px; }
+    .topbar { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:20px; }
+    .title h1 { margin:0 0 6px; font-size:28px; line-height:1.2; }
+    .title p { margin:0; color:var(--muted); line-height:1.55; }
+    .layout { display:grid; grid-template-columns: 400px minmax(0,1fr); gap:20px; }
+    .panel { background:rgba(29,29,29,.92); border:1px solid var(--line); border-radius:18px; box-shadow:var(--shadow); overflow:hidden; }
+    .panel-header { padding:16px 18px; border-bottom:1px solid var(--line); background:rgba(255,255,255,.02); }
+    .panel-header h2 { margin:0; font-size:17px; }
+    .panel-body { padding:18px; }
+    .control-grid { display:grid; gap:14px; }
+    .field { display:grid; gap:8px; }
+    .field label, .toggle label, .small-label { font-size:13px; color:var(--soft); font-weight:600; }
+    input[type="text"], textarea, select, input[type="number"], input[type="color"] {
+      width:100%; background:#111; color:var(--text); border:1px solid rgba(255,255,255,.12); border-radius:12px; padding:12px 13px; font:inherit;
+    }
+    input[type="color"] { height:44px; padding:6px; }
+    textarea { min-height:92px; resize:vertical; }
+    .toggle-row { display:grid; gap:10px; }
+    .toggle { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 13px; background:#111; border:1px solid rgba(255,255,255,.08); border-radius:12px; }
+    .toggle input[type="checkbox"] { width:18px; height:18px; accent-color:var(--accent); }
+    .actions { display:grid; gap:10px; margin-top:8px; }
+    button, .file-label {
+      border:0; border-radius:12px; padding:12px 14px; font:inherit; font-weight:700; cursor:pointer; transition:.18s ease; display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    }
+    button:hover, .file-label:hover { transform:translateY(-1px); }
+    .primary { background:var(--accent); color:#07111f; }
+    .secondary { background:#2f2f2f; color:var(--text); }
+    .success { background:var(--ok); color:#0d1a10; }
+    .danger { background:#3b2323; color:#ffc4c4; }
+    input[type="file"] { display:none; }
+    .status {
+      font-size:13px; line-height:1.55; color:var(--muted); padding:12px 13px; background:#111; border:1px solid rgba(255,255,255,.08); border-radius:12px; white-space:pre-line;
+    }
+    .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:8px; }
+    .stat { background:#111; border:1px solid rgba(255,255,255,.08); border-radius:12px; padding:12px; }
+    .stat strong { display:block; font-size:20px; margin-bottom:4px; }
+    .stat span { color:var(--muted); font-size:12px; }
+    .preview-shell { height:calc(100vh - 48px); min-height:760px; display:grid; grid-template-rows:auto 1fr; }
+    .preview-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:14px 18px; border-bottom:1px solid var(--line); background:rgba(255,255,255,.02); }
+    .preview-meta { display:flex; gap:16px; flex-wrap:wrap; font-size:13px; color:var(--muted); }
+    .preview-paging { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .preview-right { display:flex; align-items:center; gap:12px; flex-wrap:wrap; justify-content:flex-end; }
+    .preview-quick-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .preview-search { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .page-jump-input, .page-search-input { width:120px !important; padding:8px 10px !important; border-radius:10px !important; }
+    .page-info { font-size:13px; color:var(--muted); min-width:110px; text-align:center; }
+    .page-select { width:96px !important; padding:8px 10px !important; border-radius:10px !important; }
+    .ghost-btn { background:#202020; color:#f0f0f0; border:1px solid rgba(255,255,255,.08); padding:8px 12px; border-radius:10px; }
+    .ghost-btn[disabled] { opacity:.45; cursor:not-allowed; transform:none !important; }
+    .reader { overflow:auto; padding:24px; background:#0f0f0f; }
+    .ebook-frame { max-width:980px; margin:0 auto; background:#2c2c2cde; color:#fefefe; border:1px solid rgba(255,255,255,.08); border-radius:18px; overflow:hidden; box-shadow:0 18px 50px rgba(0,0,0,.38); }
+    .ebook-cover { position:relative; padding:28px 26px 22px; border-bottom:1px solid rgba(255,255,255,.08); background:linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.015)); }
+    .ebook-cover.has-cover { padding:0; }
+    .cover-visual { width:100%; aspect-ratio: 16/9; object-fit:cover; display:block; }
+    .cover-meta { padding:28px 26px 22px; }
+    .ebook-cover h2 { margin:0 0 6px; font-size:30px; line-height:1.2; }
+    .ebook-cover p { margin:0; color:#bcbcbc; line-height:1.65; white-space:pre-line; }
+    .ebook-byline { margin-top:12px !important; color:#d7d7d7 !important; font-size:14px; }
+    .ccfolia-wrap { position:relative; padding:10px 18px 22px; background-color:#2c2c2cde; color:#fefefe; }
+    .message-divider { margin:0; padding:0; border:0; border-top:1px solid rgba(255,255,255,.08); }
+    .message { width:100%; box-sizing:border-box; text-align:left; word-break:break-all; overflow-wrap:anywhere; position:relative; }
+    .message.main { display:flex; gap:15px; align-items:flex-start; padding:12px 0; }
+    .message.other { padding:6px 0 6px 48px; margin:4px 0; }
+    .message.info, .message.desc, .message.dice { display:flex; justify-content:center; padding:12px 0; }
+    .message.system-main { display:block; text-align:center; padding:12px 0; }
+    .avatar { flex-shrink:0; width:40px; height:40px; overflow:hidden; background:rgba(0,0,0,.2); border-radius:5px; display:flex; align-items:center; justify-content:center; }
+    .avatar img { width:100%; height:100%; object-fit:cover; object-position:top center; display:block; }
+    .avatar.placeholder { color:#ddd; font-size:12px; letter-spacing:.04em; }
+    .message-content { flex:1 1 0%; min-width:0; }
+    .meta-line { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:4px; }
+    .speaker { padding:3px; font-weight:700; }
+    .speaker.system { color:#bfbfbf !important; }
+    .speaker.other-name-gray, .msg-other-name { color:#9f9f9f !important; font-weight:700; font-size:11px; }
+    .msg-other-prefix, .other-prefix { white-space:nowrap; display:inline-block; }
+    .speaker.info-name { color:#ff73b7 !important; }
+    .date { color:rgb(153,153,153); font-size:12px; }
+    .channel { color:rgb(108,108,108); font-size:12px; }
+    .msg-text, .msg-other-box { white-space:pre-line; word-break:break-word; overflow-wrap:break-word; line-height:1.72; font-size:14px; }
+    .msg-other-box { font-size:12px; }
+    .msg-text { color:white; }
+    .msg-other-box {
+      display:inline-block; min-height:36px; width:fit-content; max-width:min(720px, calc(100% - 16px)); padding:8px 11px; border-radius:8px; background:#4b4b4b; color:#d3d3d3; vertical-align:middle; white-space:pre-wrap; word-break:keep-all; overflow-wrap:break-word;
+    }
+    .message.info .message-content, .message.dice .message-content { width:100%; text-align:center; color:rgb(221,221,221); font-style:italic; font-weight:700; }
+    .message.desc .message-content { width:100%; text-align:center; color:rgb(221,221,221); font-style:normal; font-weight:700; }
+    .message.system-main .message-content { width:100%; text-align:center; color:#bdbdbd; }
+    .empty { padding:40px 22px; color:var(--muted); text-align:center; line-height:1.8; }
+    .notice { font-size:12px; color:var(--muted); line-height:1.55; }
+    .hidden { display:none !important; }
+
+    .editable-wrap { position:relative; }
+    .edit-tools {
+      position:absolute; right:0; top:0; display:flex; gap:6px; opacity:0; pointer-events:none; transform:translateY(-4px); transition:.16s ease; z-index:3;
+    }
+    .editable-wrap:hover .edit-tools, .editable-wrap.selected .edit-tools { opacity:1; pointer-events:auto; transform:translateY(0); }
+    .tool-btn, .mini-btn {
+      border:1px solid rgba(255,255,255,.12); background:rgba(15,15,15,.95); color:#f0f0f0; padding:6px 8px; border-radius:10px; font-size:12px; font-weight:700; cursor:pointer;
+    }
+    .tool-btn.danger { background:#3b2323; color:#ffc4c4; }
+    .tool-btn input[type="color"] { width:28px; height:28px; padding:0; border-radius:8px; border:0; background:transparent; }
+
+    .speaker-wrap, .other-name-wrap, .dice-pill-wrap { position:relative; display:inline-flex; align-items:center; gap:0; }
+    .name-edit-btn {
+      position:absolute; left:100%; top:50%; margin-left:4px; opacity:0; pointer-events:none; transform:translateY(-50%); transition:.16s ease;
+      border:1px solid rgba(255,255,255,.10); background:rgba(15,15,15,.92); color:#f0f0f0;
+      padding:3px 6px; border-radius:8px; font-size:11px; font-weight:700; line-height:1; white-space:nowrap; z-index:4;
+    }
+    .dice-pill-wrap .name-edit-btn { left:auto; right:6px; top:6px; margin-left:0; transform:none; }
+    .editable-wrap:hover .name-edit-btn, .editable-wrap.selected .name-edit-btn { opacity:1; pointer-events:auto; }
+    .tool-btn.active-save-range { background:#1f3b33; color:#bff6dd; border-color:rgba(191,246,221,.25); }
+    .tool-btn.color-toggle { position:relative; }
+    .color-pop {
+      position:absolute; right:0; top:36px; width:220px; padding:10px; border-radius:12px; background:rgba(15,15,15,.98); border:1px solid rgba(255,255,255,.12); box-shadow:0 14px 30px rgba(0,0,0,.28); display:none; z-index:6;
+    }
+    .color-pop.open { display:block; }
+    .color-grid { display:grid; gap:8px; }
+    .color-row { display:flex; gap:8px; align-items:center; }
+    .color-row input[type="color"] { width:46px; height:38px; padding:2px; border-radius:10px; }
+    .hex-input { flex:1; min-width:0; padding:9px 10px !important; border-radius:10px !important; }
+    .chip-row { display:flex; flex-wrap:wrap; gap:6px; }
+    .color-chip { width:22px; height:22px; border-radius:999px; border:1px solid rgba(255,255,255,.18); cursor:pointer; padding:0; }
+    .avatar-wrap { position:relative; }
+    .avatar-edit {
+      position:absolute; inset:auto 2px 2px 2px; display:flex; align-items:center; justify-content:center; padding:4px 0; border-radius:8px; background:rgba(0,0,0,.62); color:#fff; font-size:11px; font-weight:700; opacity:0; pointer-events:none; transition:.16s ease;
+    }
+    .editable-wrap:hover .avatar-edit { opacity:1; pointer-events:auto; }
+    .message-select {
+      position:absolute; left:-18px; top:16px; width:14px; height:14px; accent-color:#a7f3d0; display:none;
+    }
+    .selection-enabled .message-select { display:block; }
+    .editable-wrap.selected { outline:1px solid rgba(167,243,208,.45); outline-offset:8px; border-radius:10px; }
+
+    .insert-slot {
+      position:relative; height:20px; display:flex; align-items:center; justify-content:center;
+    }
+    .insert-slot .insert-actions {
+      opacity:0; pointer-events:none; transition:.16s ease; display:flex; gap:8px; background:rgba(14,14,14,.94); border:1px solid rgba(255,255,255,.08); border-radius:999px; padding:4px;
+    }
+    .insert-slot:hover .insert-actions { opacity:1; pointer-events:auto; }
+    .insert-btn {
+      width:30px; height:30px; border-radius:999px; border:0; background:#2b2b2b; color:#fff; font-size:18px; cursor:pointer; display:flex; align-items:center; justify-content:center;
+    }
+    .insert-btn.music { color:var(--orange); }
+    .insert-line { position:absolute; left:0; right:0; top:50%; border-top:1px dashed rgba(255,255,255,.06); z-index:0; }
+    .insert-actions { position:relative; z-index:1; }
+    .insert-pop {
+      position:absolute; top:42px; left:0; display:none; min-width:170px; padding:8px; border-radius:12px; border:1px solid rgba(255,255,255,.12); background:rgba(15,15,15,.98); box-shadow:0 14px 30px rgba(0,0,0,.28); z-index:8;
+    }
+    .insert-pop.open { display:grid; gap:6px; }
+    .insert-pop .mini-btn { width:100%; text-align:left; }
+    .secret-room-text .message-content { background:#1b1b1b; border-radius:12px; padding:10px 12px; }
+    .message.other.secret-room-text { padding-left:48px; }
+    .secret-room-text .msg-other-box { background:#1b1b1b !important; color:#8a8a8a !important; }
+    .secret-room-text, .secret-room-text .speaker, .secret-room-text .msg-text, .secret-room-text .msg-other-box, .secret-room-text .channel, .secret-room-text .date { color:#8a8a8a !important; }
+    .secret-room-text .channel, .secret-room-text .date { color:#666 !important; }
+
+    .inserted-image { margin:14px auto; text-align:center; }
+    .inserted-image img { max-width:100%; border-radius:14px; display:block; margin:0 auto; }
+        .secret-room-text .message-content { background:#1b1b1b; border-radius:12px; padding:10px 12px; }
+    .message.other.secret-room-text { padding-left:48px; }
+    .secret-room-text .msg-other-box { background:#1b1b1b !important; color:#8a8a8a !important; }
+    .secret-room-text, .secret-room-text .speaker, .secret-room-text .msg-text, .secret-room-text .msg-other-box, .secret-room-text .channel, .secret-room-text .date { color:#8a8a8a !important; }
+    .secret-room-text .channel, .secret-room-text .date { color:#666 !important; }
+    .music-card {
+      margin:14px auto; display:flex; align-items:center; justify-content:center;
+    }
+    .music-link {
+      display:inline-flex; align-items:center; gap:10px; padding:10px 16px; border-radius:999px; background:var(--mint-deep); color:#111; text-decoration:none; font-weight:700; box-shadow:0 0 0 1px rgba(0,0,0,.08) inset, 0 6px 18px rgba(0,0,0,.18);
+    }
+    .music-icon { color:var(--orange); font-size:18px; line-height:1; }
+    .music-play { color:var(--orange); font-size:15px; letter-spacing:.08em; }
+    .music-name { color:#111; }
+
+    .dice-row { display:flex; align-items:center; gap:12px; padding:4px 0; }
+    .dice-pill { display:inline-flex; align-items:center; justify-content:center; padding:9px 14px; min-height:40px; border-radius:999px; background:#030303; color:#fff; font-weight:800; white-space:nowrap; box-shadow:inset 0 0 0 1px rgba(255,255,255,.04); }
+    .dice-body { font-weight:800; line-height:1.55; word-break:break-all; }
+    .dice-outcome-critical { color:#CAFF91 !important; text-shadow:0 0 10px rgba(202,255,145,.28); }
+    .dice-outcome-amazing { color:#AAFFD5 !important; text-shadow:0 0 10px rgba(170,255,213,.28); }
+    .dice-outcome-extreme { color:#7dff76 !important; }
+    .dice-outcome-hard { color:#4de77a !important; }
+    .dice-outcome-regular { color:#22c85e !important; }
+    .dice-outcome-fail { color:#b94747 !important; }
+    .dice-outcome-fumble { color:#ff2b2b !important; text-shadow:0 0 10px rgba(255,43,43,.24); }
+
+    .highlight-time { color:#f8f04b !important; font-weight:800; text-shadow:0 0 6px rgba(248,240,75,.2); }
+    .highlight-sanity { color:#ff4141 !important; font-weight:800; }
+    .highlight-check { color:#93ff3d !important; font-weight:800; }
+    .highlight-battle { color:#ff9a2f !important; font-weight:800; }
+    .highlight-investigation { color:#ffbc7b !important; font-weight:800; }
+    .highlight-chase { color:#bf68ff !important; font-weight:800; }
+    .highlight-chapter { color:#66ffd9 !important; font-weight:800; }
+    .system-center { text-align:center !important; color:#b7b7b7 !important; }
+
+
+    .gm-style-modal {
+      position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:1200;
+      background:rgba(0,0,0,.58); padding:20px;
+    }
+    .gm-style-modal.open { display:flex; }
+    .gm-style-panel {
+      width:min(520px, 100%); max-height:min(85vh, 760px); overflow:auto;
+      background:#191919; border:1px solid rgba(255,255,255,.12); border-radius:18px; box-shadow:0 24px 60px rgba(0,0,0,.42);
+    }
+    .gm-style-header, .gm-style-footer { padding:16px 18px; border-bottom:1px solid rgba(255,255,255,.08); }
+    .gm-style-footer { border-bottom:0; border-top:1px solid rgba(255,255,255,.08); display:flex; justify-content:flex-end; gap:8px; }
+    .gm-style-header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .gm-style-header h3 { margin:0; font-size:17px; }
+    .gm-style-body { padding:18px; display:grid; gap:16px; }
+    .gm-style-group { display:grid; gap:10px; }
+    .gm-style-group-title { font-size:13px; color:var(--soft); font-weight:700; }
+    .gm-style-radio-list { display:grid; gap:8px; }
+    .gm-style-radio {
+      display:flex; align-items:center; gap:10px; padding:11px 12px; background:#111; border:1px solid rgba(255,255,255,.08); border-radius:12px;
+    }
+    .gm-style-radio input[type="radio"], .gm-style-check input[type="checkbox"] { accent-color:var(--accent); }
+    .gm-style-checks { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; }
+    .gm-style-check {
+      display:flex; align-items:center; justify-content:space-between; gap:10px; padding:11px 12px; background:#111; border:1px solid rgba(255,255,255,.08); border-radius:12px;
+    }
+    .gm-style-summary { font-size:12px; color:var(--muted); line-height:1.6; background:#111; border:1px solid rgba(255,255,255,.08); border-radius:12px; padding:12px; }
+
+    @media (max-width:1120px) {
+      .layout { grid-template-columns: 1fr; }
+      .preview-shell { height:auto; min-height:680px; }
+    }
+  
+</style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="title">
+        <h1>코코포리아 백업 → EPUB 변환기</h1>
+        <p>업로드한 백업 HTML을 코코포리아 느낌 그대로 정리하고, 미리보기에서 수정·삭제·삽입·색상 변경 후 EPUB으로 저장합니다.</p>
+      </div>
+</div>
+</div>
+
+    <div class="layout">
+      <section class="panel">
+        <div class="panel-header"><h2>설정</h2></div>
+        <div class="panel-body">
+          <div class="control-grid">
+            <div class="field">
+              <label>업로드 1번</label>
+              <label class="file-label secondary" for="sourceFile1">HTML / EPUB 선택</label>
+              <input id="sourceFile1" type="file" accept=".html,text/html,.epub,application/epub+zip" />
+            </div>
+            <div class="field">
+              <label>업로드 2번</label>
+              <label class="file-label secondary" for="sourceFile2">HTML / EPUB 선택</label>
+              <input id="sourceFile2" type="file" accept=".html,text/html,.epub,application/epub+zip" />
+            </div>
+            <div class="field">
+              <label>업로드 3번</label>
+              <label class="file-label secondary" for="sourceFile3">HTML / EPUB 선택</label>
+              <input id="sourceFile3" type="file" accept=".html,text/html,.epub,application/epub+zip" />
+            </div>
+            <div class="notice">1번 → 2번 → 3번 순서로 이어 붙습니다. 이 변환기에서 만든 EPUB도 다시 업로드해서 이어 붙일 수 있습니다.</div>
+            <div class="field">
+              <label>편집 이어받기</label>
+              <label class="file-label secondary" for="resumeHtmlFile">이 툴에서 저장한 HTML 불러오기</label>
+              <input id="resumeHtmlFile" type="file" accept=".html,text/html" />
+            </div>
+            <div class="notice">정리된 HTML 다운로드로 저장한 파일을 다시 넣으면 수정 상태, 삽입 이미지, 표지, 색상 설정을 그대로 이어받아 편집할 수 있습니다.</div>
+            <div class="field">
+              <label>표지 이미지</label>
+              <label class="file-label secondary" for="coverFile">표지 이미지 선택</label>
+              <input id="coverFile" type="file" accept="image/*" />
+            </div>
+            <div class="field"><label for="bookTitle">제목</label><input id="bookTitle" type="text" value="코코포리아 세션 로그" /></div>
+            <div class="field"><label for="bookAuthor">저자</label><input id="bookAuthor" type="text" value="TRPG Session Log" /></div>
+            <div class="field"><label for="bookDesc">설명</label><textarea id="bookDesc" placeholder="세션 설명, 부제, 메모 등을 적어두세요."></textarea></div>
+            <div class="field"><label for="fileName">출력 파일명</label><input id="fileName" type="text" value="cocofolia-session-log" /></div>
+            <div class="toggle-row">
+              <div class="toggle"><label for="optShowOther">OOC / 잡담 포함</label><input id="optShowOther" type="checkbox" checked /></div>
+              <div class="toggle"><label for="optShowMain">메인 로그 포함</label><input id="optShowMain" type="checkbox" checked /></div>
+              <div class="toggle"><label for="optShowInfo">정보 / 판정 / 시스템 로그 포함</label><input id="optShowInfo" type="checkbox" checked /></div>
+              <div class="toggle"><label for="optShowAvatars">캐릭터 이미지 표시</label><input id="optShowAvatars" type="checkbox" checked /></div>
+              <div class="toggle"><label for="optEmbedImages">EPUB에 이미지 포함</label><input id="optEmbedImages" type="checkbox" checked /></div>
+              <div class="toggle"><label for="optSortDates">날짜 변경 시 구분선 삽입</label><input id="optSortDates" type="checkbox" checked /></div>
+            </div>
+            <div class="actions">
+              <button id="btnRender" class="primary">미리보기 갱신</button>
+              <button id="btnHtml" class="secondary">정리된 HTML 다운로드</button>
+              <button id="btnEpub" class="success">EPUB 다운로드</button>
+              <button id="btnEpubLight" class="secondary">경량 EPUB 다운로드</button>
+              <button id="btnHtmlSplit" class="secondary">HTML 분할 다운로드</button>
+            </div>
+            <div id="status" class="status">HTML 또는 EPUB 파일을 불러와 주세요.</div>
+            <div class="stats">
+              <div class="stat"><strong id="statTotal">0</strong><span>전체 메시지</span></div>
+              <div class="stat"><strong id="statMain">0</strong><span>메인</span></div>
+              <div class="stat"><strong id="statOther">0</strong><span>잡담</span></div>
+            </div>
+            <div class="notice">텍스트에 마우스를 올리면 수정·삭제·색상 변경 버튼이 뜹니다. 텍스트 사이에 마우스를 올리면 이미지/음악 삽입 아이콘이 뜹니다. 색상 자동 강조는 GM 발화에만 적용됩니다. 각 발화의 설정 버튼에서 자동/직접 지정/해제를 바꿀 수 있습니다.</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel preview-shell">
+        <div class="preview-toolbar">
+          <div class="preview-meta">
+            <span id="previewFile">파일 없음</span>
+            <span id="previewMessages">0개 메시지</span>
+          </div>
+          <div class="preview-right">
+            <div class="preview-quick-actions">
+              <button id="btnUndo" class="ghost-btn" type="button" disabled>↶ 뒤로가기</button>
+              <button id="btnRedo" class="ghost-btn" type="button" disabled>↷ 다시하기</button>
+              <button id="btnSelection" class="ghost-btn" type="button">선택 삭제 모드</button>
+              <button id="btnBulkDelete" class="ghost-btn" type="button">선택 항목 삭제</button>
+              <button id="btnQuickHtml" class="ghost-btn" type="button">💾 HTML</button>
+              <button id="btnQuickHtmlSplit" class="ghost-btn" type="button">🗂️ 분할</button>
+              <button id="btnClearSaveRange" class="ghost-btn" type="button">범위 지정 해제</button>
+            </div>
+            <div class="preview-search">
+              <input id="pageSearch" class="page-search-input" type="text" placeholder="단어 검색" />
+              <button id="btnSearchPage" class="ghost-btn" type="button">이동</button>
+              <input id="pageJump" class="page-jump-input" type="number" min="1" step="1" placeholder="페이지" />
+              <button id="btnPageJump" class="ghost-btn" type="button">페이지 이동</button>
+            </div>
+            <div class="preview-paging">
+            <label class="small-label" for="pageSize">페이지당</label>
+            <select id="pageSize" class="page-select">
+              <option value="60">60</option>
+              <option value="120" selected>120</option>
+              <option value="200">200</option>
+            </select>
+            <button id="btnPrevPage" class="ghost-btn" type="button">이전</button>
+            <span id="pageInfo" class="page-info">1 / 1</span>
+            <button id="btnNextPage" class="ghost-btn" type="button">다음</button>
+            </div>
+          </div>
+        </div>
+        <div class="reader" id="reader">
+          <div class="empty">여기에 전자책 미리보기가 표시됩니다.</div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div id="gmStyleModal" class="gm-style-modal" aria-hidden="true">
+    <div class="gm-style-panel" role="dialog" aria-modal="true" aria-labelledby="gmStyleTitle">
+      <div class="gm-style-header">
+        <h3 id="gmStyleTitle">GM 발화 강조 설정</h3>
+        <button id="gmStyleClose" class="ghost-btn" type="button">닫기</button>
+      </div>
+      <div class="gm-style-body">
+        <div class="gm-style-group">
+          <div class="gm-style-group-title">강조 방식</div>
+          <div class="gm-style-radio-list">
+            <label class="gm-style-radio"><input type="radio" name="gmStyleMode" value="plain" /> <span>일반 대화형으로 표시</span></label>
+            <label class="gm-style-radio"><input type="radio" name="gmStyleMode" value="auto" /> <span>텍스트를 읽어 자동 분류</span></label>
+            <label class="gm-style-radio"><input type="radio" name="gmStyleMode" value="manual" /> <span>직접 종류 지정</span></label>
+          </div>
+        </div>
+        <div class="gm-style-group">
+          <label class="small-label" for="gmStyleKind">종류</label>
+          <select id="gmStyleKind">
+            <option value="sanity">이성</option>
+            <option value="battle">전투</option>
+            <option value="chase">추격</option>
+            <option value="time">시간</option>
+            <option value="investigation">조사</option>
+            <option value="chapter">챕터</option>
+            <option value="check">판정</option>
+          </select>
+        </div>
+        <div class="gm-style-group">
+          <div class="gm-style-group-title">추가 서식</div>
+          <div class="gm-style-checks">
+            <label class="gm-style-check"><span>볼드</span><input id="gmStyleBold" type="checkbox" /></label>
+            <label class="gm-style-check"><span>기울임</span><input id="gmStyleItalic" type="checkbox" /></label>
+          </div>
+        </div>
+        <div class="gm-style-group">
+          <label class="small-label" for="gmStyleFontSize">글씨 크기 (px)</label>
+          <input id="gmStyleFontSize" type="number" min="10" max="40" step="1" value="13" />
+        </div>
+        <div class="gm-style-group">
+          <label class="small-label" for="gmStyleAlign">정렬</label>
+          <select id="gmStyleAlign">
+            <option value="left">좌측 정렬</option>
+            <option value="center">중앙 정렬</option>
+            <option value="right">우측 정렬</option>
+          </select>
+        </div>
+        <div id="gmStyleSummary" class="gm-style-summary">현재 설정 요약이 여기에 표시됩니다.</div>
+      </div>
+      <div class="gm-style-footer">
+        <button id="gmStyleReset" class="secondary" type="button">기본값</button>
+        <button id="gmStyleSave" class="primary" type="button">적용</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script>
+    const SAMPLE_FILE = 'BRENioOxB (4).html';
+    const state = {
+      sourceName: '', sourceHtml: '', entries: [], filtered: [], nextId: 1,
+      selectionMode: false, coverDataUrl: '', coverMime: '', coverName: '', previewPage: 1,
+      colorPanelOpenId: null, recentColors: [], sourceFiles: [null, null, null], sourceLabels: [],
+      gmStyleModalId: null, insertMenuOpenIndex: null, pendingSaveUntilId: null,
+      undoStack: [], redoStack: [], maxHistory: 20
+    };
+    const el = {
+      sourceFile1: document.getElementById('sourceFile1'), sourceFile2: document.getElementById('sourceFile2'), sourceFile3: document.getElementById('sourceFile3'), resumeHtmlFile: document.getElementById('resumeHtmlFile'), coverFile: document.getElementById('coverFile'),
+      bookTitle: document.getElementById('bookTitle'), bookAuthor: document.getElementById('bookAuthor'), bookDesc: document.getElementById('bookDesc'), fileName: document.getElementById('fileName'),
+      optShowOther: document.getElementById('optShowOther'), optShowMain: document.getElementById('optShowMain'), optShowInfo: document.getElementById('optShowInfo'), optShowAvatars: document.getElementById('optShowAvatars'), optEmbedImages: document.getElementById('optEmbedImages'), optSortDates: document.getElementById('optSortDates'),
+      btnRender: document.getElementById('btnRender'), btnUndo: document.getElementById('btnUndo'), btnRedo: document.getElementById('btnRedo'), btnQuickHtml: document.getElementById('btnQuickHtml'), btnQuickHtmlSplit: document.getElementById('btnQuickHtmlSplit'), btnClearSaveRange: document.getElementById('btnClearSaveRange'), btnHtmlSplit: document.getElementById('btnHtmlSplit'), btnEpub: document.getElementById('btnEpub'), btnEpubLight: document.getElementById('btnEpubLight'), btnHtml: document.getElementById('btnHtml'),
+      btnSelection: document.getElementById('btnSelection'), btnBulkDelete: document.getElementById('btnBulkDelete'),
+      status: document.getElementById('status'), statTotal: document.getElementById('statTotal'), statMain: document.getElementById('statMain'), statOther: document.getElementById('statOther'),
+      previewFile: document.getElementById('previewFile'), previewMessages: document.getElementById('previewMessages'), reader: document.getElementById('reader'),
+      pageSize: document.getElementById('pageSize'), btnPrevPage: document.getElementById('btnPrevPage'), btnNextPage: document.getElementById('btnNextPage'), pageInfo: document.getElementById('pageInfo'),
+      pageSearch: document.getElementById('pageSearch'), btnSearchPage: document.getElementById('btnSearchPage'), pageJump: document.getElementById('pageJump'), btnPageJump: document.getElementById('btnPageJump'),
+      gmStyleModal: document.getElementById('gmStyleModal'), gmStyleClose: document.getElementById('gmStyleClose'), gmStyleSave: document.getElementById('gmStyleSave'), gmStyleReset: document.getElementById('gmStyleReset'),
+      gmStyleKind: document.getElementById('gmStyleKind'), gmStyleBold: document.getElementById('gmStyleBold'), gmStyleItalic: document.getElementById('gmStyleItalic'), gmStyleFontSize: document.getElementById('gmStyleFontSize'), gmStyleAlign: document.getElementById('gmStyleAlign'), gmStyleSummary: document.getElementById('gmStyleSummary')
+    };
+
+    loadRecentColors();
+
+    function setStatus(message, isError = false) {
+      el.status.textContent = message;
+      el.status.style.color = isError ? '#ffb8b8' : 'var(--muted)';
+      el.status.style.borderColor = isError ? 'rgba(255,120,120,.35)' : 'rgba(255,255,255,.08)';
+    }
+    function escapeHtml(str='') { return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+    function slugify(name) { return (name||'cocofolia-session-log').trim().replace(/\.[a-z0-9]+$/i,'').replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'') || 'cocofolia-session-log'; }
+    function readFileAsText(file) { return new Promise((resolve,reject)=>{ const r=new FileReader(); r.onload=()=>resolve(String(r.result||'')); r.onerror=reject; r.readAsText(file,'utf-8'); }); }
+    function readFileAsDataUrl(file) { return new Promise((resolve,reject)=>{ const r=new FileReader(); r.onload=()=>resolve(String(r.result||'')); r.onerror=reject; r.readAsDataURL(file); }); }
+    async function resizeImageDataUrl(dataUrl, maxEdge = 2200, quality = 0.9) {
+      return await new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          let { width, height } = img;
+          const largest = Math.max(width, height);
+          if (largest > maxEdge) {
+            const ratio = maxEdge / largest;
+            width = Math.round(width * ratio);
+            height = Math.round(height * ratio);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return resolve(dataUrl);
+          ctx.drawImage(img, 0, 0, width, height);
+          try { resolve(canvas.toDataURL('image/jpeg', quality)); }
+          catch { resolve(dataUrl); }
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      });
+    }
+    async function readOptimizedImageDataUrl(file) {
+      const raw = await readFileAsDataUrl(file);
+      return await resizeImageDataUrl(raw);
+    }
+    function normalizeImageUrl(value='') {
+      const url = String(value || '').trim();
+      if (!url) return '';
+      if (!/^https?:\/\//i.test(url) && !/^data:image\//i.test(url)) return '';
+      return url;
+    }
+    function getRenderedImageSize(entryId) {
+      const img = document.querySelector(`img[data-image-id="${String(entryId)}"]`);
+      if (!img) return { width: '', height: '' };
+      const rect = img.getBoundingClientRect();
+      const width = Math.round(rect.width || img.naturalWidth || 0) || '';
+      const height = Math.round(rect.height || img.naturalHeight || 0) || '';
+      return { width, height };
+    }
+
+    function isSecretChannel(channel='') {
+      const normalized = String(channel || '').trim().toLowerCase();
+      return ['ho1','ho2','ho3','ho4','ho1(타케루)','ho2(코발트)','ho3(마사키)','ho4(아카리)'].includes(normalized);
+    }
+
+    function normalizeType(className) { const v=className||''; if(/\bmain\b/.test(v)) return 'main'; if(/\bother\b/.test(v)) return 'other'; if(/\binfo\b/.test(v)) return 'info'; if(/\bdesc\b/.test(v)) return 'desc'; if(/\bdice\b/.test(v)) return 'dice'; return 'main'; }
+    function normalizeEllipsis(text='') {
+      return String(text)
+        .replace(/\.{3,}|…+/g, m => '⋯'.repeat(Math.max(1, Math.floor(m.replace(/…/g,'...').length / 3) || 1)))
+        .replace(/(^|[^.])\.\.(?!\.)/g, '$1⋯');
+    }
+    function parseOtherText(raw) {
+      const trimmed=(raw||'').trim();
+      const match = trimmed.match(/^([^:\n：]+?)\s*[:：]\s*(.+)$/s);
+      if (match) return { name: match[1].trim(), text: match[2].trim() };
+      return { name:'', text:trimmed };
+    }
+    function cloneEntry(base={}) {
+      return JSON.parse(JSON.stringify(base));
+    }
+
+    function entryById(id) {
+      return state.entries.find(v => String(v.id) === String(id));
+    }
+
+    function insertAtDisplayIndex(displayIndex, item) {
+      const visible = baseFilteredEntries();
+      const target = visible[Number(displayIndex)];
+      const newItem = {
+        id: state.nextId++,
+        deleted: false,
+        selected: false,
+        ...cloneEntry(item || {})
+      };
+      if (!target) {
+        state.entries.push(newItem);
+      } else {
+        const idx = state.entries.findIndex(v => String(v.id) === String(target.id));
+        if (idx === -1) state.entries.push(newItem);
+        else state.entries.splice(idx, 0, newItem);
+      }
+      render();
+    }
+
+
+    function normalizeImportedEntry(base = {}) {
+      const entry = cloneEntry(base || {});
+      entry.kind = entry.kind || 'entry';
+      entry.type = entry.type || 'main';
+      entry.name = entry.name || '';
+      entry.text = normalizeEllipsis(entry.text || '');
+      entry.rawHtml = entry.rawHtml || '';
+      entry.date = entry.date || '';
+      entry.channel = entry.channel || entry.type || '';
+      entry.speakerColor = entry.speakerColor || '';
+      entry.avatar = entry.avatar || '';
+      entry.deleted = Boolean(entry.deleted);
+      entry.selected = false;
+      entry.customColor = entry.customColor || '';
+      entry.isGM = Boolean(entry.isGM);
+      entry.isSystem = Boolean(entry.isSystem);
+      entry.gmStyleMode = ['plain','auto','manual'].includes(entry.gmStyleMode) ? entry.gmStyleMode : (entry.isGM ? 'auto' : 'plain');
+      entry.gmStyleKind = entry.gmStyleKind || '';
+      entry.gmStyleOverride = Boolean(entry.gmStyleOverride);
+      entry.gmBold = Boolean(entry.gmBold);
+      entry.gmItalic = Boolean(entry.gmItalic);
+      entry.gmFontSize = Math.max(10, Math.min(40, Number(entry.gmFontSize || (entry.type === 'other' ? 12 : 14)))) || (entry.type === 'other' ? 12 : 14);
+      entry.gmAlign = ['left','center','right'].includes(entry.gmAlign) ? entry.gmAlign : 'left';
+      return entry;
+    }
+
+    
+    function getPendingSaveEntries() {
+      const entries = buildProjectEntriesForExport();
+      if (!state.pendingSaveUntilId) return entries;
+      const limitIndex = entries.findIndex(entry => Number(entry.id) === Number(state.pendingSaveUntilId));
+      return limitIndex >= 0 ? entries.slice(0, limitIndex + 1) : entries;
+    }
+
+    function buildEditorExportData(entriesOverride = null) {
+      const exportEntries = Array.isArray(entriesOverride) ? entriesOverride : state.entries;
+      return {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        title: el.bookTitle.value.trim() || '코코포리아 세션 로그',
+        author: el.bookAuthor.value.trim() || 'TRPG Session Log',
+        description: el.bookDesc.value || '',
+        fileName: el.fileName.value.trim() || 'cocofolia-session-log',
+        options: {
+          showOther: Boolean(el.optShowOther.checked),
+          showMain: Boolean(el.optShowMain.checked),
+          showInfo: Boolean(el.optShowInfo.checked),
+          showAvatars: Boolean(el.optShowAvatars.checked),
+          embedImages: Boolean(el.optEmbedImages.checked),
+          sortDates: Boolean(el.optSortDates.checked)
+        },
+        cover: state.coverDataUrl ? {
+          dataUrl: state.coverDataUrl,
+          mime: state.coverMime || 'image/jpeg',
+          name: state.coverName || 'cover'
+        } : null,
+        sourceName: state.sourceName || '',
+        sourceLabels: Array.isArray(state.sourceLabels) ? state.sourceLabels : [],
+        entries: exportEntries.map(entry => {
+          const cloned = cloneEntry(entry);
+          delete cloned.selected;
+          return cloned;
+        })
+      };
+    }
+
+    function findEditorDataNode(doc) {
+      return doc.getElementById('cocofolia-editor-data') || doc.querySelector('[data-cocofolia-editor="true"]');
+    }
+
+    function parseGeneratedEditorHtml(html, sourceName='saved.html') {
+      const rawHtml = String(html || '');
+      let raw = '';
+      const textareaMatch = rawHtml.match(/<textarea[^>]*id=["']cocofolia-editor-data["'][^>]*>([\s\S]*?)<\/textarea>/i);
+      if (textareaMatch) {
+        const doc = new DOMParser().parseFromString(textareaMatch[0], 'text/html');
+        const node = doc.getElementById('cocofolia-editor-data');
+        raw = node?.value || node?.textContent || '';
+      }
+      if (!raw) {
+        const scriptMatch = rawHtml.match(/<script[^>]*id=["']cocofolia-editor-data["'][^>]*type=["']application\/json["'][^>]*>([\s\S]*?)<\/script>/i) || rawHtml.match(/<script[^>]*type=["']application\/json["'][^>]*id=["']cocofolia-editor-data["'][^>]*>([\s\S]*?)<\/script>/i);
+        raw = scriptMatch ? scriptMatch[1] : '';
+      }
+      if (!raw) {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(rawHtml, 'text/html');
+        const dataNode = findEditorDataNode(doc);
+        if (!dataNode) return null;
+        raw = dataNode.tagName === 'TEXTAREA' ? (dataNode.value || dataNode.textContent || '{}') : (dataNode.textContent || '{}');
+      }
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
+      return {
+        sourceName,
+        title: parsed.title || doc.title || sourceName,
+        author: parsed.author || '',
+        description: parsed.description || '',
+        fileName: parsed.fileName || slugify(sourceName),
+        options: parsed.options || {},
+        cover: parsed.cover || null,
+        sourceLabels: Array.isArray(parsed.sourceLabels) ? parsed.sourceLabels : [],
+        entries: Array.isArray(parsed.entries) ? parsed.entries.map(normalizeImportedEntry).filter(v => v.kind !== 'slot') : []
+      };
+    }
+
+    function applyImportedProject(project, sourceName='') {
+      state.nextId = 1;
+      state.entries = (project.entries || []).map(entry => {
+        const imported = normalizeImportedEntry(entry);
+        imported.id = state.nextId++;
+        return imported;
+      });
+      state.sourceName = sourceName || project.sourceName || project.title || '저장된 HTML';
+      state.sourceLabels = Array.isArray(project.sourceLabels) ? project.sourceLabels : [];
+      state.previewPage = 1;
+      el.bookTitle.value = project.title || '코코포리아 세션 로그';
+      el.bookAuthor.value = project.author || 'TRPG Session Log';
+      el.bookDesc.value = project.description || '';
+      el.fileName.value = project.fileName || slugify(project.title || 'cocofolia-session-log');
+      el.optShowOther.checked = project.options?.showOther !== false;
+      el.optShowMain.checked = project.options?.showMain !== false;
+      el.optShowInfo.checked = project.options?.showInfo !== false;
+      el.optShowAvatars.checked = project.options?.showAvatars !== false;
+      el.optEmbedImages.checked = project.options?.embedImages !== false;
+      el.optSortDates.checked = project.options?.sortDates !== false;
+      state.coverDataUrl = project.cover?.dataUrl || '';
+      state.coverMime = project.cover?.mime || '';
+      state.coverName = project.cover?.name || '';
+      clearHistory();
+      render();
+    }
+
+    async function parseGeneratedEpub(file) {
+      if (!window.JSZip) throw new Error('EPUB 병합 기능에는 JSZip가 필요합니다.');
+      const zip = await JSZip.loadAsync(file);
+      const jsonFile = zip.file('OEBPS/data/session.json') || zip.file('data/session.json');
+      if (!jsonFile) throw new Error('이 EPUB은 이 변환기에서 만든 병합용 데이터가 없어 불러올 수 없습니다. 원본 HTML이나 이 변환기에서 저장한 최신 EPUB을 사용해 주세요.');
+      const raw = await jsonFile.async('string');
+      const parsed = JSON.parse(raw || '{}');
+      return {
+        sourceName: file.name,
+        title: parsed.title || file.name,
+        entries: Array.isArray(parsed.entries) ? parsed.entries.map(normalizeImportedEntry).filter(v => v.kind !== 'slot') : []
+      };
+    }
+
+    async function parseImportFile(file) {
+      const lower = String(file?.name || '').toLowerCase();
+      if (lower.endsWith('.epub') || file?.type === 'application/epub+zip') return await parseGeneratedEpub(file);
+      const html = await readFileAsText(file);
+      const project = parseGeneratedEditorHtml(html, file.name);
+      if (project) return project;
+      return parseCocofoliaHtml(html, file.name);
+    }
+
+    async function loadFromSources() {
+      const files = state.sourceFiles.filter(Boolean);
+      if (!files.length) {
+        state.sourceName = '';
+        state.sourceHtml = '';
+        state.entries = [];
+        state.previewPage = 1;
+        clearHistory();
+        render();
+        setStatus('HTML 또는 EPUB 파일을 업로드해 주세요.');
+        return;
+      }
+      setStatus('업로드 파일을 순서대로 읽는 중입니다...');
+      const parsedList = [];
+      for (let i = 0; i < state.sourceFiles.length; i += 1) {
+        const file = state.sourceFiles[i];
+        if (!file) continue;
+        const parsed = await parseImportFile(file);
+        parsedList.push({ slot: i + 1, ...parsed });
+      }
+      state.nextId = 1;
+      state.entries = [];
+      parsedList.forEach((parsed, parsedIndex) => {
+        parsed.entries.forEach((entry) => {
+          const imported = normalizeImportedEntry(entry);
+          imported.id = state.nextId++;
+          imported.sourceSlot = parsed.slot;
+          imported.sourceIndex = parsedIndex;
+          state.entries.push(imported);
+        });
+      });
+      state.sourceName = parsedList.map(v => `${v.slot}번 ${v.sourceName}`).join(' → ');
+      state.sourceLabels = parsedList.map(v => `${v.slot}번:${v.sourceName}`);
+      state.previewPage = 1;
+      if ((!el.bookTitle.value.trim() || el.bookTitle.value === '코코포리아 세션 로그') && parsedList[0]?.title) el.bookTitle.value = parsedList[0].title || '코코포리아 세션 로그';
+      clearHistory();
+      render();
+      const total = parsedList.reduce((sum, item) => sum + item.entries.length, 0);
+      setStatus(`불러오기 완료
+순서: ${state.sourceName}
+파싱된 메시지: ${total}개`);
+    }
+
+    function normalizeHexColor(value='') {
+      const raw = String(value || '').trim();
+      if (!raw) return '';
+      const prefixed = raw.startsWith('#') ? raw : `#${raw}`;
+      const match = prefixed.match(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/);
+      if (!match) return '';
+      let hex = match[1];
+      if (hex.length === 3) hex = hex.split('').map(ch => ch + ch).join('');
+      return `#${hex.toLowerCase()}`;
+    }
+    function loadRecentColors() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem('cocofoliaRecentColors') || '[]');
+        state.recentColors = Array.isArray(parsed) ? parsed.map(normalizeHexColor).filter(Boolean).slice(0, 10) : [];
+      } catch (e) { state.recentColors = []; }
+    }
+    function saveRecentColors() {
+      try { localStorage.setItem('cocofoliaRecentColors', JSON.stringify(state.recentColors.slice(0, 10))); } catch (e) {}
+    }
+    function rememberRecentColor(color='') {
+      const normalized = normalizeHexColor(color);
+      if (!normalized) return;
+      state.recentColors = [normalized, ...state.recentColors.filter(v => v !== normalized)].slice(0, 10);
+      saveRecentColors();
+    }
+
+
+    function historySnapshot() {
+      return JSON.stringify({
+        entries: state.entries.map(cloneEntry),
+        nextId: state.nextId,
+        selectionMode: state.selectionMode,
+        coverDataUrl: state.coverDataUrl,
+        coverMime: state.coverMime,
+        coverName: state.coverName,
+        previewPage: state.previewPage,
+        colorPanelOpenId: state.colorPanelOpenId,
+        gmStyleModalId: state.gmStyleModalId,
+        bookTitle: el.bookTitle.value,
+        bookAuthor: el.bookAuthor.value,
+        bookDesc: el.bookDesc.value,
+        fileName: el.fileName.value,
+        options: {
+          showOther: el.optShowOther.checked,
+          showMain: el.optShowMain.checked,
+          showInfo: el.optShowInfo.checked,
+          showAvatars: el.optShowAvatars.checked,
+          embedImages: el.optEmbedImages.checked,
+          sortDates: el.optSortDates.checked
+        }
+      });
+    }
+    function applyHistorySnapshot(serialized) {
+      const snap = JSON.parse(serialized || '{}');
+      state.entries = Array.isArray(snap.entries) ? snap.entries.map(normalizeImportedEntry) : [];
+      state.nextId = Number(snap.nextId || 1);
+      state.selectionMode = Boolean(snap.selectionMode);
+      state.coverDataUrl = snap.coverDataUrl || '';
+      state.coverMime = snap.coverMime || '';
+      state.coverName = snap.coverName || '';
+      state.previewPage = Number(snap.previewPage || 1);
+      state.colorPanelOpenId = snap.colorPanelOpenId ?? null;
+      state.gmStyleModalId = snap.gmStyleModalId ?? null;
+      el.bookTitle.value = snap.bookTitle ?? el.bookTitle.value;
+      el.bookAuthor.value = snap.bookAuthor ?? el.bookAuthor.value;
+      el.bookDesc.value = snap.bookDesc ?? el.bookDesc.value;
+      el.fileName.value = snap.fileName ?? el.fileName.value;
+      if (snap.options) {
+        el.optShowOther.checked = snap.options.showOther !== false;
+        el.optShowMain.checked = snap.options.showMain !== false;
+        el.optShowInfo.checked = snap.options.showInfo !== false;
+        el.optShowAvatars.checked = snap.options.showAvatars !== false;
+        el.optEmbedImages.checked = snap.options.embedImages !== false;
+        el.optSortDates.checked = snap.options.sortDates !== false;
+      }
+    }
+    function updateHistoryButtons() {
+      if (el.btnUndo) el.btnUndo.disabled = state.undoStack.length === 0;
+      if (el.btnRedo) el.btnRedo.disabled = state.redoStack.length === 0;
+    }
+    function clearHistory() {
+      state.undoStack = [];
+      state.redoStack = [];
+      updateHistoryButtons();
+    }
+    function pushHistory() {
+      state.undoStack.push(historySnapshot());
+      if (state.undoStack.length > state.maxHistory) state.undoStack.shift();
+      state.redoStack = [];
+      updateHistoryButtons();
+    }
+    function undoHistory() {
+      if (!state.undoStack.length) return;
+      state.redoStack.push(historySnapshot());
+      const snap = state.undoStack.pop();
+      applyHistorySnapshot(snap);
+      updateHistoryButtons();
+      render();
+      setStatus('이전 작업으로 되돌렸습니다.');
+    }
+    function redoHistory() {
+      if (!state.redoStack.length) return;
+      state.undoStack.push(historySnapshot());
+      const snap = state.redoStack.pop();
+      applyHistorySnapshot(snap);
+      updateHistoryButtons();
+      render();
+      setStatus('다시 적용했습니다.');
+    }
+
+    function parseCocofoliaHtml(html, sourceName='uploaded.html') {
+      const parser = new DOMParser(); const doc = parser.parseFromString(html, 'text/html'); const root = doc.querySelector('.ccfolia_wrap') || doc.body;
+      const gaps = Array.from(root.querySelectorAll('div.gap')); const entries = [];
+      let lastMainSpeakerName = '';
+      for (const node of gaps) {
+        const type = normalizeType(node.className);
+        if (type === 'other') {
+          const raw = node.querySelector('.other')?.textContent || node.textContent || '';
+          const split = parseOtherText(raw);
+          entries.push({ id: state.nextId++, kind:'entry', type, name:split.name, text:normalizeEllipsis(split.text), rawHtml:'', date:'', channel:'other', speakerColor:'', avatar:'', deleted:false, selected:false, customColor:'', isGM:false, isSystem:false, isDiceBlock:false, diceActor:'' });
+          continue;
+        }
+
+        const diceWrap = node.querySelector('[data-dice="true"]');
+        if (diceWrap) {
+          const pillText = (diceWrap.querySelector('div')?.textContent || '').trim();
+          const resultSpan = diceWrap.querySelector('span');
+          const rawResult = (resultSpan?.textContent || diceWrap.textContent || '').trim();
+          const diceActor = pillText.replace(/\s*-\s*판정\s*$/u, '').trim();
+          entries.push({
+            id: state.nextId++, kind:'entry', type:'main', name:diceActor, diceActor, isDiceBlock:true,
+            text: normalizeEllipsis(rawResult), rawHtml:'', date:'', channel:'main',
+            speakerColor: '', avatar:'', deleted:false, selected:false, customColor:'', isGM:false, isSystem:false
+          });
+          continue;
+        }
+
+        const img=node.querySelector('.msg_container img');
+        const strong=node.querySelector('strong, .msg-name');
+        const meta=node.querySelector('.message-meta');
+        const spans=meta ? Array.from(meta.querySelectorAll('span')) : Array.from(node.querySelectorAll('span'));
+        const textNode=node.querySelector('.msg-normal-text, .msg-info-text, .msg-other-text, .info, .desc, .dice') || node;
+        const textSpan = textNode.querySelector('span');
+        let text = (textSpan ? textSpan.textContent : textNode.textContent || '').trim();
+        text = normalizeEllipsis(text);
+        const rawInner = textNode.innerHTML || '';
+        let name = strong?.textContent?.trim() || '';
+        const styleAttr = strong?.getAttribute?.('style') || '';
+        const styleColorMatch = styleAttr.match(/(?:--msg-name-color|color)\s*:\s*([^;]+)/i);
+        const speakerColor = styleColorMatch ? styleColorMatch[1].trim() : (strong?.style?.color || '');
+        if (type === 'main' && !name && isDiceResultText(text)) name = lastMainSpeakerName || '';
+        const isSystem = /^SYSTEM$/i.test(name);
+        if (type === 'main' && name) lastMainSpeakerName = name;
+        entries.push({
+          id: state.nextId++, kind:'entry', type, name, text, rawHtml: rawInner, date:spans[0]?.textContent?.trim()||'', channel:spans[1]?.textContent?.replace(/^\s*-\s*/, '')?.trim()||type,
+          speakerColor, avatar: img?.getAttribute('src') || '', deleted:false, selected:false, customColor:'', isGM: /^GM$/i.test(name), isSystem, isDiceBlock:false, diceActor:''
+        });
+      }
+      return { sourceName, title: doc.title || sourceName, entries };
+    }
+
+    function baseFilteredEntries() {
+      return state.entries.filter(item => {
+        if (item.deleted) return false;
+        if (item.kind !== 'entry') return true;
+        if (item.type === 'other') return el.optShowOther.checked;
+        if (item.type === 'main') return el.optShowMain.checked;
+        if (['info','desc','dice'].includes(item.type)) return el.optShowInfo.checked;
+        return true;
+      });
+    }
+
+    function buildInterleavedEntries(entries, startIndex = 0) {
+      const out = [{ kind:'slot', id:`slot-${startIndex}`, index:startIndex }];
+      entries.forEach((entry, idx) => {
+        out.push(entry);
+        out.push({ kind:'slot', id:`slot-${startIndex + idx + 1}`, index:startIndex + idx + 1 });
+      });
+      return out;
+    }
+
+
+    const GM_STYLE_LABELS = {
+      plain: '일반 대화형',
+      auto: '자동 분류',
+      manual: '직접 지정',
+      sanity: '이성',
+      battle: '전투',
+      chase: '추격',
+      time: '시간',
+      investigation: '조사',
+      chapter: '챕터',
+      check: '판정',
+      left: '좌측 정렬',
+      center: '중앙 정렬',
+      right: '우측 정렬'
+    };
+
+    function detectHighlightKind(text='') {
+      if (isSanityText(text)) return 'sanity';
+      if (isBattleText(text)) return 'battle';
+      if (isChaseText(text)) return 'chase';
+      if (isInvestigationText(text)) return 'investigation';
+      if (isChapterText(text)) return 'chapter';
+      if (isTimeText(text)) return 'time';
+      if (isCheckText(text)) return 'check';
+      return '';
+    }
+    function resolveEntryHighlightKind(entry) {
+      const mode = entry?.gmStyleMode || (entry?.isGM ? 'auto' : 'plain');
+      if (mode === 'plain') return '';
+      if (mode === 'manual') return entry?.gmStyleKind || '';
+      if (entry?.gmStyleOverride && entry?.gmStyleKind) return entry.gmStyleKind;
+      return detectHighlightKind(entry?.text || '');
+    }
+    function buildEntryTextStyle(entry, includeColor = true) {
+      const styles = [];
+      const fontSize = Math.max(10, Math.min(40, Number(entry?.gmFontSize || (entry?.type === 'other' ? 12 : 14)))) || (entry?.type === 'other' ? 12 : 14);
+      const align = ['left','center','right'].includes(entry?.gmAlign) ? entry.gmAlign : 'left';
+      styles.push(`font-size:${fontSize}px`);
+      if (entry?.gmBold) styles.push('font-weight:800');
+      if (entry?.gmItalic) styles.push('font-style:italic');
+      if (align !== 'left') {
+        styles.push('display:block');
+        styles.push('width:100%');
+        styles.push(`text-align:${align}`);
+      }
+      if (includeColor && entry?.customColor) styles.push(`color:${escapeHtml(entry.customColor)}`);
+      return styles.join(';');
+    }
+    function wrapStyledText(entry, text, includeColor = true) {
+      const safe = escapeHtml(text);
+      const kind = resolveEntryHighlightKind(entry);
+      const cls = kind ? `highlight-${kind}` : '';
+      const style = buildEntryTextStyle(entry, includeColor);
+      return `<span${cls ? ` class="${cls}"` : ''}${style ? ` style="${style}"` : ''}>${safe}</span>`;
+    }
+    function gmStyleSummaryText(entry) {
+      const mode = entry?.gmStyleMode || (entry?.isGM ? 'auto' : 'plain');
+      const kind = resolveEntryHighlightKind(entry);
+      const parts = [
+        `강조 방식: ${GM_STYLE_LABELS[mode] || '일반 대화형'}`,
+        `종류: ${kind ? (GM_STYLE_LABELS[kind] || kind) : '없음'}${entry?.gmStyleOverride && mode !== 'manual' ? ' (설정 우선)' : ''}`,
+        `볼드: ${entry?.gmBold ? 'ON' : 'OFF'}`,
+        `기울임: ${entry?.gmItalic ? 'ON' : 'OFF'}`,
+        `글씨 크기: ${Math.max(10, Math.min(40, Number(entry?.gmFontSize || (entry?.type === 'other' ? 11 : 13)))) || (entry?.type === 'other' ? 11 : 13)}px`,
+        `정렬: ${GM_STYLE_LABELS[(['left','center','right'].includes(entry?.gmAlign) ? entry.gmAlign : 'left')]}`
+      ];
+      return parts.join(' · ');
+    }
+    function openGmStyleModal(entryId) {
+      const entry = entryById(entryId);
+      if (!entry || !el.gmStyleModal) return;
+      state.gmStyleModalId = Number(entryId);
+      const mode = entry.gmStyleMode || (entry.isGM ? 'auto' : 'plain');
+      const radios = document.querySelectorAll('input[name="gmStyleMode"]');
+      radios.forEach(r => { r.checked = r.value === mode; });
+      el.gmStyleKind.value = entry.gmStyleKind || detectHighlightKind(entry.text || '') || 'sanity';
+      el.gmStyleBold.checked = !!entry.gmBold;
+      el.gmStyleItalic.checked = !!entry.gmItalic;
+      el.gmStyleFontSize.value = String(Math.max(10, Math.min(40, Number(entry.gmFontSize || (entry.type === 'other' ? 11 : 13)))) || (entry.type === 'other' ? 11 : 13));
+      if (el.gmStyleAlign) el.gmStyleAlign.value = ['left','center','right'].includes(entry.gmAlign) ? entry.gmAlign : 'left';
+      updateGmStyleSummary();
+      el.gmStyleModal.classList.add('open');
+      el.gmStyleModal.setAttribute('aria-hidden', 'false');
+    }
+    function closeGmStyleModal() {
+      if (!el.gmStyleModal) return;
+      el.gmStyleModal.classList.remove('open');
+      el.gmStyleModal.setAttribute('aria-hidden', 'true');
+      state.gmStyleModalId = null;
+    }
+    function currentGmStyleDraft() {
+      const entry = entryById(state.gmStyleModalId);
+      const checked = document.querySelector('input[name="gmStyleMode"]:checked');
+      return {
+        ...cloneEntry(entry || {}),
+        gmStyleMode: checked?.value || (entry?.isGM ? 'auto' : 'plain'),
+        gmStyleKind: el.gmStyleKind?.value || '',
+        gmBold: !!el.gmStyleBold?.checked,
+        gmItalic: !!el.gmStyleItalic?.checked,
+        gmFontSize: Math.max(10, Math.min(40, Number(el.gmStyleFontSize?.value || 13))) || 13,
+        gmAlign: ['left','center','right'].includes(el.gmStyleAlign?.value) ? el.gmStyleAlign.value : 'left'
+      };
+    }
+    function updateGmStyleSummary() {
+      if (!el.gmStyleSummary) return;
+      const draft = currentGmStyleDraft();
+      el.gmStyleSummary.textContent = gmStyleSummaryText(draft);
+    }
+    function resetGmStyleDraft() {
+      const entry = entryById(state.gmStyleModalId);
+      const radios = document.querySelectorAll('input[name="gmStyleMode"]');
+      const defaultMode = entry?.isGM ? 'auto' : 'plain';
+      radios.forEach(r => { r.checked = r.value === defaultMode; });
+      if (el.gmStyleKind) el.gmStyleKind.value = detectHighlightKind(entry?.text || '') || 'sanity';
+      if (el.gmStyleBold) el.gmStyleBold.checked = false;
+      if (el.gmStyleItalic) el.gmStyleItalic.checked = false;
+      if (el.gmStyleFontSize) el.gmStyleFontSize.value = entry?.type === 'other' ? '11' : '13';
+      if (el.gmStyleAlign) el.gmStyleAlign.value = 'left';
+      updateGmStyleSummary();
+    }
+
+
+    function isTimeText(text='') {
+      return /\[(?:시간|TIME)\]|\d{4}년|오[전후]\s*\d+시|\d+월\s*\d+일|도쿄|시내|고층 빌딩|\d{1,2}:\d{2}/.test(text);
+    }
+    function isSanityText(text='') {
+      return /이성\s*판정|<\s*이성\s*>\s*판정|이성\s*감소|이성\s*[-+]\s*\d+|전원,?\s*이성판정|1d3|1\/1d3/.test(text);
+    }
+    function isCheckText(text='') {
+      return /<[^>]+>\s*판정|판정\s*\d+회|\d+회\s*판정|<[^>]+>/.test(text) && !isSanityText(text) && !isBattleText(text) && !isChaseText(text);
+    }
+    function isBattleText(text='') {
+      return /전투가\s*(발생|시작|종료)됩니다|전투\s*순서|행동\s*턴|체력\s*[-+−]\s*\d+|<\s*[^>]*전투\s*턴\s*>|<\s*행동\s*턴[:：]/.test(text);
+    }
+    function isInvestigationText(text='') {
+      return /\[\s*(조사|탐색)\s*가능\s*장소/.test(text);
+    }
+    function isChaseText(text='') {
+      return /추격|행동\s*순서|현재\s*턴\s*행동이\s*제한|행동\s*횟수\s*\d+회\s*감소|VOID/.test(text);
+    }
+    function isChapterText(text='') {
+      return /챕터|chapter|시작|종료/.test(text) && /장|챕터|chapter/.test(text);
+    }
+    function isDiceResultText(text='') {
+      if(!text) return false;
+      const t = String(text);
+      return t.includes("<=") || t.includes(") ＞");
+    }
+    function diceOutcomeClass(text='') {
+      const raw = String(text || '').trim();
+      if (/대실패/.test(raw)) return 'dice-outcome-fumble';
+      if (/대단한 성공/.test(raw)) return 'dice-outcome-amazing';
+      if (/대성공/.test(raw)) return 'dice-outcome-critical';
+      if (/극단적 성공/.test(text)) return 'dice-outcome-extreme';
+      if (/어려운 성공/.test(text)) return 'dice-outcome-hard';
+      if (/보통 성공/.test(text)) return 'dice-outcome-regular';
+      if (/실패/.test(text)) return 'dice-outcome-fail';
+      return '';
+    }
+    function renderDiceBodyHtml(text='') {
+      const cls = diceOutcomeClass(text);
+      const safe = escapeHtml(text);
+      return cls ? `<span class="dice-body ${cls}">${safe}</span>` : `<span class="dice-body">${safe}</span>`;
+    }
+
+    function splitDiceActor(entry) {
+      const actor = (entry.diceActor || entry.name || '').trim();
+      const raw = String(entry.text || '').trim();
+      if (entry.isDiceBlock && actor) {
+        return { actor: `${actor} - 판정`, text: raw };
+      }
+      if (actor) {
+        const escaped = actor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const re = new RegExp(`^${escaped}\\s*[:：-]?\\s*`, 'u');
+        const cleaned = raw.replace(re, '').trim();
+        return { actor: `${actor} - 판정`, text: cleaned || raw };
+      }
+      const match = raw.match(/^([^:\n：]{1,40}?)\\s*[:：]\\s*(.+)$/su);
+      if (match) return { actor: `${match[1].trim()} - 판정`, text: match[2].trim() };
+      return { actor: '판정', text: raw };
+    }
+
+    function findPageByKeyword(keyword='') {
+      const q = String(keyword || '').trim().toLowerCase();
+      if (!q) return 1;
+      const filtered = baseFilteredEntries();
+      const pageSize = Math.max(20, Number(el.pageSize.value || 120));
+      for (let i = 0; i < filtered.length; i++) {
+        const item = filtered[i];
+        if (item.kind !== 'entry') continue;
+        const hay = [item.name, item.text, item.date, item.channel].join(' ').toLowerCase();
+        if (hay.includes(q)) return Math.floor(i / pageSize) + 1;
+      }
+      return 0;
+    }
+
+    function entrySpeakerClass(entry) {
+      if (entry.isSystem) return 'system';
+      if (entry.type === 'other') return 'other-name-gray';
+      if (entry.name === '정보') return 'info-name';
+      return '';
+    }
+
+    function renderTextContent(entry) {
+      if (entry.kind !== 'entry') return '';
+      if (entry.customHtml) return entry.customHtml;
+      const resolvedHighlightKind = resolveEntryHighlightKind(entry);
+      const hasCustomAlign = ['center','right'].includes(entry.gmAlign);
+      if (isDiceResultText(entry.text) && !resolvedHighlightKind && !entry.customColor && !entry.gmBold && !entry.gmItalic && !hasCustomAlign && Number(entry.gmFontSize || 14) === 14) {
+        return renderDiceBodyHtml(entry.text);
+      }
+      if (entry.type === 'dice' || entry.type === 'desc' || entry.type === 'info') {
+        if (entry.rawHtml && !entry.customColor && !entry.gmBold && !entry.gmItalic && !hasCustomAlign && Number(entry.gmFontSize || 14) === 14) return entry.rawHtml;
+        return wrapStyledText(entry, entry.text, true);
+      }
+      return wrapStyledText(entry, entry.text, true);
+    }
+
+    function buildMessageHtml(entry) {
+      const selectChecked = entry.selected ? 'checked' : '';
+      const selectedClass = entry.selected ? ' selected' : '';
+      const currentColor = escapeHtml(entry.customColor || '#ffffff');
+      const recentChips = state.recentColors.length
+        ? `<div class="chip-row">${state.recentColors.map(color => `<button class="color-chip" type="button" style="background:${escapeHtml(color)}" data-action="apply-color-chip" data-id="${entry.id}" data-color="${escapeHtml(color)}" title="${escapeHtml(color)}"></button>`).join('')}</div>`
+        : `<div class="notice">최근 사용한 색상이 여기에 표시됩니다.</div>`;
+      const entryTools = entry.kind === 'entry' ? `
+        <div class="edit-tools">
+          <button class="tool-btn" data-action="edit" data-id="${entry.id}">수정</button>
+          <button class="tool-btn" data-action="edit-name" data-id="${entry.id}">이름</button>
+          <button class="tool-btn" data-action="gm-style" data-id="${entry.id}">설정</button>
+          <div class="tool-btn color-toggle" data-action="toggle-color-panel" data-id="${entry.id}">컬러
+            <div class="color-pop ${state.colorPanelOpenId === entry.id ? 'open' : ''}" data-color-pop="${entry.id}">
+              <div class="color-grid">
+                <div class="color-row">
+                  <input type="color" value="${currentColor}" data-action="color-picker" data-id="${entry.id}" />
+                  <input class="hex-input" type="text" value="${currentColor}" data-action="color-hex" data-id="${entry.id}" placeholder="#000000" />
+                </div>
+                ${recentChips}
+                <div class="color-row">
+                  <button class="mini-btn" type="button" data-action="apply-color" data-id="${entry.id}">적용</button>
+                  <button class="mini-btn" type="button" data-action="reset-color" data-id="${entry.id}">기본</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <button class="tool-btn ${state.pendingSaveUntilId === entry.id ? 'active-save-range' : ''}" data-action="mark-save-until" data-id="${entry.id}">${state.pendingSaveUntilId === entry.id ? '범위 해제' : '여기까지 저장'}</button>
+          <button class="tool-btn danger" data-action="delete" data-id="${entry.id}">삭제</button>
+        </div>
+        <input class="message-select" type="checkbox" data-action="select" data-id="${entry.id}" ${selectChecked} />
+      ` : '';
+      const imageTools = entry.kind === 'insert-image' ? `
+        <div class="edit-tools">
+          <button class="tool-btn" data-action="edit-image" data-id="${entry.id}">이미지 변경</button>
+          <button class="tool-btn" data-action="edit-image-url" data-id="${entry.id}">링크</button>
+          <button class="tool-btn" data-action="edit-image-size" data-id="${entry.id}">이미지 설정</button>
+          <button class="tool-btn danger" data-action="delete" data-id="${entry.id}">삭제</button>
+        </div>
+      ` : '';
+      const musicTools = entry.kind === 'insert-music' ? `
+        <div class="edit-tools">
+          <button class="tool-btn" data-action="edit-music" data-id="${entry.id}">음악 수정</button>
+          <button class="tool-btn danger" data-action="delete" data-id="${entry.id}">삭제</button>
+        </div>
+      ` : '';
+
+      if (entry.kind === 'insert-image') {
+        const widthStyle = Number(entry.width) > 0 ? `width:${Number(entry.width)}px;` : '';
+        const heightStyle = Number(entry.height) > 0 ? `height:${Number(entry.height)}px;` : '';
+        const imgStyle = (widthStyle || heightStyle) ? ` style="${widthStyle}${heightStyle}"` : '';
+        return `<div class="editable-wrap${selectedClass}">${imageTools}<div class="inserted-image"><img data-image-id="${entry.id}" src="${escapeHtml(entry.src)}" alt="" loading="lazy" decoding="async"${imgStyle} /></div></div>`;
+      }
+      if (entry.kind === 'insert-music') {
+        return `<div class="editable-wrap${selectedClass}">${musicTools}<div class="music-card"><a class="music-link" href="${escapeHtml(entry.href || '#')}" target="_blank" rel="noopener noreferrer"><span class="music-icon">♬</span><span class="music-name">${escapeHtml(entry.title || '음악')}</span><span class="music-play">▶ ▮▮</span></a></div></div>`;
+      }
+      if (entry.kind === 'slot') {
+        return `<div class="insert-slot"><div class="insert-line"></div><div class="insert-actions"><button class="insert-btn" data-action="toggle-insert-menu" data-index="${entry.index}" title="항목 추가">＋</button><div class="insert-pop ${state.insertMenuOpenIndex === entry.index ? 'open' : ''}"><button class="mini-btn" type="button" data-action="insert-text" data-index="${entry.index}" data-insert-type="main">일반 텍스트 추가</button><button class="mini-btn" type="button" data-action="insert-text" data-index="${entry.index}" data-insert-type="desc">나레이션 추가</button><button class="mini-btn" type="button" data-action="insert-image" data-index="${entry.index}">이미지 삽입</button><button class="mini-btn" type="button" data-action="insert-image-url" data-index="${entry.index}">이미지 링크 삽입</button><button class="mini-btn" type="button" data-action="insert-music" data-index="${entry.index}">음악 삽입</button></div><button class="insert-btn" data-action="insert-image-url" data-index="${entry.index}" title="이미지 링크 삽입">🌐</button><button class="insert-btn music" data-action="insert-music" data-index="${entry.index}" title="음악 삽입">♬</button></div></div>`;
+      }
+
+      const diceSplit = splitDiceActor(entry);
+      const diceBody = renderDiceBodyHtml(diceSplit.text || entry.text || '');
+      const body = renderTextContent(entry);
+      const speakerClass = entrySpeakerClass(entry);
+      const speakerColor = entry.type === 'other' ? '#9f9f9f' : (entry.name === '정보' ? '#ff73b7' : (entry.speakerColor || '#ffffff'));
+      const secretRoomClass = isSecretChannel(entry.channel) ? ' secret-room-text' : '';
+      const editableStart = `<div class="editable-wrap${selectedClass}">${entryTools}`;
+      const editableEnd = `</div>`;
+
+      if (entry.type === 'other' && isDiceResultText(entry.text)) {
+        return `${editableStart}<hr class="message-divider" /><div class="message other"><div class="message-content"><div class="dice-row"><span class="dice-pill-wrap"><span class="dice-pill">${escapeHtml(diceSplit.actor || '판정')}</span><button class="name-edit-btn" type="button" data-action="edit-pill-label" data-id="${entry.id}" title="판정 라벨 수정">✎</button></span>${diceBody}</div></div></div>${editableEnd}`;
+      }
+      if (entry.type === 'other') {
+        return `${editableStart}<hr class="message-divider" /><div class="message other${secretRoomClass}"><div class="message-content"><div class="msg-other-box">${entry.name ? `<span class="msg-other-prefix"><span class="other-name-wrap"><span class="msg-other-name ${speakerClass}">${escapeHtml(entry.name)}</span><button class="name-edit-btn" type="button" data-action="edit-name" data-id="${entry.id}" title="캐릭터명 수정">✎</button></span>: </span>` : ''}${body}</div></div></div>${editableEnd}`;
+      }
+      if (['info','desc','dice'].includes(entry.type)) {
+        return `${editableStart}<hr class="message-divider" /><div class="message ${entry.type}"><div class="message-content">${body}</div></div>${editableEnd}`;
+      }
+      if (entry.isSystem) {
+        return `${editableStart}<hr class="message-divider" /><div class="message system-main"><div class="message-content system-center">${body}</div></div>${editableEnd}`;
+      }
+      if (isDiceResultText(entry.text)) {
+        return `${editableStart}<hr class="message-divider" /><div class="message main"><div class="message-content"><div class="dice-row"><span class="dice-pill-wrap"><span class="dice-pill">${escapeHtml(diceSplit.actor || '판정')}</span><button class="name-edit-btn" type="button" data-action="edit-pill-label" data-id="${entry.id}" title="판정 라벨 수정">✎</button></span>${diceBody}</div></div></div>${editableEnd}`;
+      }
+      const avatarHtml = el.optShowAvatars.checked ? `<div class="avatar-wrap"><div class="avatar ${entry.avatar ? '' : 'placeholder'}">${entry.avatar ? `<img src="${escapeHtml(entry.avatar)}" alt="" loading="lazy" decoding="async" />` : 'NO IMG'}</div>${entry.type === 'main' ? `<button class="avatar-edit" type="button" data-action="change-avatar" data-id="${entry.id}">이미지 변경</button>` : ''}</div>` : '';
+      return `${editableStart}<hr class="message-divider" /><div class="message main${secretRoomClass}">${avatarHtml}<div class="message-content"><div class="meta-line"><span class="speaker-wrap"><strong class="speaker ${speakerClass}" style="color:${escapeHtml(isSecretChannel(entry.channel) ? '#8a8a8a' : speakerColor)}">${escapeHtml(entry.name)}</strong><button class="name-edit-btn" type="button" data-action="edit-name" data-id="${entry.id}" title="캐릭터명 수정">✎</button></span>${entry.date ? `<span class="date">${escapeHtml(entry.date)}</span>` : ''}${entry.channel ? `<span class="channel">- ${escapeHtml(entry.channel)}</span>` : ''}</div><div class="msg-text">${body}</div></div></div>${editableEnd}`;
+    }
+
+    function buildPreviewHtml(entries) {
+      const title = escapeHtml(el.bookTitle.value.trim() || '코코포리아 세션 로그');
+      const desc = escapeHtml(el.bookDesc.value.trim());
+      const author = escapeHtml(el.bookAuthor.value.trim());
+      const coverHtml = state.coverDataUrl ? `<div class="ebook-cover has-cover"><img class="cover-visual" src="${escapeHtml(state.coverDataUrl)}" alt="" loading="lazy" decoding="async" /><div class="cover-meta"><h2>${title}</h2><p>${desc}</p>${author ? `<p class="ebook-byline">${author}</p>` : ''}</div></div>` : `<div class="ebook-cover"><h2>${title}</h2><p>${desc}</p>${author ? `<p class="ebook-byline">${author}</p>` : ''}</div>`;
+      return `<div class="ebook-frame ${state.selectionMode ? 'selection-enabled' : ''}">${coverHtml}<div class="ccfolia-wrap">${entries.map(buildMessageHtml).join('') || '<div class="empty">표시할 메시지가 없습니다.</div>'}</div></div>`;
+    }
+
+    function getPreviewPageData(filteredRaw) {
+      const pageSize = Math.max(20, Number(el.pageSize.value || 120));
+      const totalPages = Math.max(1, Math.ceil(filteredRaw.length / pageSize));
+      state.previewPage = Math.min(totalPages, Math.max(1, state.previewPage || 1));
+      const start = (state.previewPage - 1) * pageSize;
+      return {
+        pageSize,
+        totalPages,
+        start,
+        items: filteredRaw.slice(start, start + pageSize)
+      };
+    }
+
+    function refreshStats(filteredRaw, pageData) {
+      el.statTotal.textContent = String(state.entries.filter(v=>v.kind==='entry' && !v.deleted).length);
+      el.statMain.textContent = String(state.entries.filter(v=>v.kind==='entry' && v.type==='main' && !v.deleted).length);
+      el.statOther.textContent = String(state.entries.filter(v=>v.kind==='entry' && v.type==='other' && !v.deleted).length);
+      el.previewMessages.textContent = `${filteredRaw.length}개 항목 · 현재 ${pageData.items.length}개 표시`;
+      el.previewFile.textContent = state.sourceName || '파일 없음';
+      el.pageInfo.textContent = `${state.previewPage} / ${pageData.totalPages}`;
+      if (el.pageJump) el.pageJump.value = String(state.previewPage);
+      el.btnPrevPage.disabled = state.previewPage <= 1;
+      el.btnNextPage.disabled = state.previewPage >= pageData.totalPages;
+    }
+
+    function render(options = {}) {
+      const preserveScroll = options.preserveScroll !== false;
+      const prevScrollTop = preserveScroll ? el.reader.scrollTop : 0;
+      const prevScrollLeft = preserveScroll ? el.reader.scrollLeft : 0;
+      updateHistoryButtons();
+      const filtered = baseFilteredEntries();
+      const pageData = getPreviewPageData(filtered);
+      state.filtered = buildInterleavedEntries(pageData.items, pageData.start);
+      refreshStats(filtered, pageData);
+      el.reader.innerHTML = buildPreviewHtml(state.filtered);
+      if (preserveScroll) {
+        el.reader.scrollTop = prevScrollTop;
+        el.reader.scrollLeft = prevScrollLeft;
+      } else {
+        el.reader.scrollTop = 0;
+        el.reader.scrollLeft = 0;
+      }
+    }
+
+    el.reader.addEventListener('click', async (event) => {
+      const actionNode = event.target.closest('[data-action]'); if (!actionNode) return;
+      const action = actionNode.dataset.action;
+      if (action === 'toggle-color-panel') {
+        event.stopPropagation();
+        state.colorPanelOpenId = state.colorPanelOpenId === Number(actionNode.dataset.id) ? null : Number(actionNode.dataset.id);
+        state.insertMenuOpenIndex = null;
+        render(); return;
+      }
+      if (action === 'toggle-insert-menu') {
+        event.stopPropagation();
+        const idx = Number(actionNode.dataset.index);
+        state.insertMenuOpenIndex = state.insertMenuOpenIndex === idx ? null : idx;
+        state.colorPanelOpenId = null;
+        render(); return;
+      }
+      if (action === 'edit') {
+        const entry = entryById(actionNode.dataset.id); if (!entry) return;
+        const next = prompt('텍스트 수정', entry.text); if (next === null) return; pushHistory(); entry.text = normalizeEllipsis(next); render(); return;
+      }
+      if (action === 'edit-name') {
+        const entry = entryById(actionNode.dataset.id); if (!entry || entry.kind !== 'entry') return;
+        const next = prompt('캐릭터명 수정', entry.name || '');
+        if (next === null) return;
+        pushHistory();
+        entry.name = String(next).trim();
+        render(); return;
+      }
+      if (action === 'edit-pill-label') {
+        const entry = entryById(actionNode.dataset.id); if (!entry || entry.kind !== 'entry') return;
+        const currentLabel = splitDiceActor(entry).actor || '판정';
+        const next = prompt('판정 라벨 수정', currentLabel);
+        if (next === null) return;
+        pushHistory();
+        entry.diceLabelOverride = String(next).trim();
+        render(); return;
+      }
+      if (action === 'mark-save-until') {
+        const entry = entryById(actionNode.dataset.id); if (!entry || entry.kind !== 'entry') return;
+        state.pendingSaveUntilId = state.pendingSaveUntilId === entry.id ? null : entry.id;
+        setStatus(state.pendingSaveUntilId ? `이번 저장은 "${entry.name || '이 항목'}"까지 포함합니다.` : '저장 범위 지정을 해제했습니다.');
+        render(); return;
+      }
+      if (action === 'gm-style') {
+        event.stopPropagation();
+        openGmStyleModal(actionNode.dataset.id);
+        return;
+      }
+      if (action === 'delete') {
+        const entry = entryById(actionNode.dataset.id); if (!entry) return; pushHistory(); entry.deleted = true; render(); return;
+      }
+      if (action === 'select') {
+        const entry = entryById(actionNode.dataset.id); if (!entry) return; entry.selected = actionNode.checked; return;
+      }
+      if (action === 'apply-color-chip') {
+        event.stopPropagation();
+        const entry = entryById(actionNode.dataset.id); if (!entry) return;
+        const color = normalizeHexColor(actionNode.dataset.color);
+        if (!color) return;
+        const pop = el.reader.querySelector(`[data-color-pop="${entry.id}"]`);
+        if (pop) {
+          const picker = pop.querySelector('[data-action="color-picker"]');
+          const hex = pop.querySelector('[data-action="color-hex"]');
+          if (picker) picker.value = color;
+          if (hex) hex.value = color;
+        }
+        pushHistory();
+        entry.customColor = color;
+        rememberRecentColor(color);
+        render(); return;
+      }
+      if (action === 'apply-color') {
+        event.stopPropagation();
+        const entry = entryById(actionNode.dataset.id); if (!entry) return;
+        const pop = el.reader.querySelector(`[data-color-pop="${entry.id}"]`); if (!pop) return;
+        const hex = pop.querySelector('[data-action="color-hex"]');
+        const picker = pop.querySelector('[data-action="color-picker"]');
+        const color = normalizeHexColor(hex?.value || picker?.value || '');
+        if (!color) return setStatus('컬러 코드는 #000000 형식으로 입력해 주세요.', true);
+        pushHistory();
+        entry.customColor = color;
+        if (hex) hex.value = color;
+        if (picker) picker.value = color;
+        rememberRecentColor(color);
+        render(); return;
+      }
+      if (action === 'reset-color') {
+        event.stopPropagation();
+        const entry = entryById(actionNode.dataset.id); if (!entry) return;
+        pushHistory();
+        entry.customColor = '';
+        render(); return;
+      }
+      if (action === 'edit-image') {
+        const entry = entryById(actionNode.dataset.id); if (!entry) return;
+        const input=document.createElement('input'); input.type='file'; input.accept='image/*';
+        input.onchange = async () => {
+          const file=input.files?.[0]; if(!file) return;
+          pushHistory();
+          entry.src = await readOptimizedImageDataUrl(file);
+          render();
+        };
+        input.click(); return;
+      }
+      if (action === 'edit-image-url') {
+        const entry = entryById(actionNode.dataset.id); if (!entry) return;
+        const next = prompt('이미지 링크(URL)', entry.src || '');
+        if (next === null) return;
+        const url = normalizeImageUrl(next);
+        if (!url) return setStatus('https:// 로 시작하는 직접 이미지 주소를 입력해 주세요.', true);
+        pushHistory();
+        entry.src = url;
+        render(); return;
+      }
+      if (action === 'edit-image-size') {
+        const entry = entryById(actionNode.dataset.id); if (!entry) return;
+        const rendered = getRenderedImageSize(entry.id);
+        const currentWidth = Number(entry.width) > 0 ? Number(entry.width) : rendered.width;
+        const currentHeight = Number(entry.height) > 0 ? Number(entry.height) : rendered.height;
+        const nextWidth = window.prompt(`이미지 너비(px, 비우면 자동)\n현재: ${currentWidth || '자동'}`, currentWidth || '');
+        if (nextWidth === null) return;
+        const nextHeight = window.prompt(`이미지 높이(px, 비우면 자동)\n현재: ${currentHeight || '자동'}`, currentHeight || '');
+        if (nextHeight === null) return;
+        const hasWidth = String(nextWidth).trim() !== '';
+        const hasHeight = String(nextHeight).trim() !== '';
+        const width = hasWidth ? Number(nextWidth) : '';
+        const height = hasHeight ? Number(nextHeight) : '';
+        if ((hasWidth && (!Number.isFinite(width) || width <= 0)) || (hasHeight && (!Number.isFinite(height) || height <= 0))) {
+          return setStatus('px 값은 1 이상의 숫자로 입력해 주세요.', true);
+        }
+        pushHistory();
+        entry.width = width || '';
+        entry.height = height || '';
+        render(); return;
+      }
+      if (action === 'edit-music') {
+        const entry = entryById(actionNode.dataset.id); if (!entry) return;
+        const nextTitle = prompt('음악명 수정', entry.title || '음악');
+        if (nextTitle === null || !nextTitle.trim()) return;
+        const nextHref = prompt('링크 수정', entry.href || '');
+        if (nextHref === null) return;
+        pushHistory();
+        entry.title = nextTitle.trim();
+        entry.href = nextHref.trim();
+        render(); return;
+      }
+      if (action === 'change-avatar') {
+        const entry = entryById(actionNode.dataset.id); if (!entry) return;
+        const input=document.createElement('input'); input.type='file'; input.accept='image/*';
+        input.onchange = async () => {
+          const file=input.files?.[0]; if(!file) return;
+          pushHistory();
+          entry.avatar = await readFileAsDataUrl(file);
+          render();
+        };
+        input.click(); return;
+      }
+      if (action === 'insert-text') {
+        const insertType = String(actionNode.dataset.insertType || 'main');
+        let textLabel = insertType === 'desc' ? '나레이션' : '일반 텍스트';
+        const speaker = insertType === 'main' ? prompt('캐릭터명', '') : '';
+        if (speaker === null) return;
+        const text = prompt(textLabel + ' 내용', '');
+        if (text === null || !String(text).trim()) return;
+        pushHistory();
+        insertAtDisplayIndex(Number(actionNode.dataset.index), {
+          kind:'entry',
+          type: insertType,
+          name: insertType === 'main' ? String(speaker || '').trim() : '',
+          text: normalizeEllipsis(String(text).trim()),
+          rawHtml:'',
+          date:'',
+          channel: insertType,
+          speakerColor:'',
+          avatar:'',
+          deleted:false,
+          selected:false,
+          customColor:'',
+          isGM:false,
+          isSystem:false,
+          isDiceBlock:false,
+          diceActor:'',
+          gmStyleMode:'plain',
+          gmStyleKind:'',
+          gmStyleOverride:false,
+          gmBold:false,
+          gmItalic:false,
+          gmFontSize: insertType === 'other' ? 12 : 14,
+          gmAlign:'left'
+        });
+        state.insertMenuOpenIndex = null;
+        return;
+      }
+      if (action === 'insert-image') {
+        const input=document.createElement('input'); input.type='file'; input.accept='image/*';
+        input.onchange = async () => {
+          const file=input.files?.[0]; if(!file) return;
+          pushHistory();
+          const src=await readOptimizedImageDataUrl(file); insertAtDisplayIndex(Number(actionNode.dataset.index), { kind:'insert-image', src, width:'', height:'' });
+        };
+        input.click(); return;
+      }
+      if (action === 'insert-image-url') {
+        const next = prompt('이미지 링크(URL)');
+        if (next === null) return;
+        const url = normalizeImageUrl(next);
+        if (!url) return setStatus('https:// 로 시작하는 직접 이미지 주소를 입력해 주세요.', true);
+        pushHistory();
+        insertAtDisplayIndex(Number(actionNode.dataset.index), { kind:'insert-image', src: url, width:'', height:'' });
+        return;
+      }
+      if (action === 'insert-music') {
+        const title = prompt('음악명'); if (title === null || !title.trim()) return;
+        const href = prompt('연결할 링크(URL)'); if (href === null) return;
+        pushHistory();
+        insertAtDisplayIndex(Number(actionNode.dataset.index), { kind:'insert-music', title:title.trim(), href:href.trim() }); return;
+      }
+    });
+
+    el.reader.addEventListener('input', (event) => {
+      const actionNode = event.target.closest('[data-action]'); if (!actionNode) return;
+      if (actionNode.dataset.action === 'color-picker') {
+        event.stopPropagation();
+        const pop = actionNode.closest('[data-color-pop]');
+        const hex = pop?.querySelector('[data-action="color-hex"]');
+        if (hex) hex.value = actionNode.value;
+        return;
+      }
+      if (actionNode.dataset.action === 'color-hex') {
+        event.stopPropagation();
+        const normalized = normalizeHexColor(actionNode.value);
+        const pop = actionNode.closest('[data-color-pop]');
+        const picker = pop?.querySelector('[data-action="color-picker"]');
+        if (normalized && picker) picker.value = normalized;
+      }
+    });
+
+    function getTotalPreviewPages() {
+      const filtered = baseFilteredEntries();
+      const pageSize = Math.max(20, Number(el.pageSize.value || 120));
+      return Math.max(1, Math.ceil(filtered.length / pageSize));
+    }
+    function clampPreviewPage(page) {
+      const total = getTotalPreviewPages();
+      state.previewPage = Math.min(total, Math.max(1, Number(page) || 1));
+      return state.previewPage;
+    }
+    async function handleSourceSlotChange(index, file) {
+      state.sourceFiles[index] = file || null;
+      await loadFromSources();
+    }
+    async function handleResumeHtml(file) {
+      if (!file) return;
+      try {
+        setStatus('저장된 HTML 편집 데이터를 불러오는 중입니다...');
+        const html = await readFileAsText(file);
+        const project = parseGeneratedEditorHtml(html, file.name);
+        if (!project) throw new Error('이 파일에는 편집 이어받기 데이터가 없습니다. 이 툴에서 저장한 정리된 HTML 파일을 선택해 주세요.');
+        applyImportedProject(project, file.name);
+        setStatus(`저장된 HTML을 불러왔습니다. ${file.name}`);
+      } catch (error) {
+        console.error(error);
+        setStatus(`저장된 HTML을 불러오지 못했습니다.\n${error.message || error}`, true);
+      }
+    }
+    async function handleCoverChange(file) {
+      if (!file) return;
+      state.coverDataUrl = await readOptimizedImageDataUrl(file);
+      state.coverMime = file.type || 'image/jpeg';
+      state.coverName = file.name || 'cover';
+      render();
+      setStatus(`표지 이미지를 적용했습니다.\n${file.name}`);
+    }
+    function goPrevPage() {
+      clampPreviewPage((state.previewPage || 1) - 1);
+      render({ preserveScroll: false });
+    }
+    function goNextPage() {
+      clampPreviewPage((state.previewPage || 1) + 1);
+      render({ preserveScroll: false });
+    }
+    function goToPageInput() {
+      clampPreviewPage(Number(el.pageJump.value || state.previewPage || 1));
+      render({ preserveScroll: false });
+    }
+    function searchAndGoPage() {
+      const page = findPageByKeyword(el.pageSearch.value || '');
+      if (!page) {
+        setStatus('검색어를 찾지 못했습니다.', true);
+        return;
+      }
+      state.previewPage = page;
+      render({ preserveScroll: false });
+      setStatus(`검색어가 포함된 ${page}페이지로 이동했습니다.`);
+    }
+
+
+    document.addEventListener('click', (event) => {
+      let shouldRender = false;
+      if (!event.target.closest('.color-toggle') && state.colorPanelOpenId !== null) { state.colorPanelOpenId = null; shouldRender = true; }
+      if (!event.target.closest('.insert-actions') && state.insertMenuOpenIndex !== null) { state.insertMenuOpenIndex = null; shouldRender = true; }
+      if (shouldRender) render();
+    });
+
+    [el.sourceFile1, el.sourceFile2, el.sourceFile3, el.resumeHtmlFile, el.coverFile].forEach(node => {
+      if (!node) return;
+      node.addEventListener('click', () => { node.value = ''; });
+    });
+
+    el.sourceFile1?.addEventListener('change', async (event) => { try { await handleSourceSlotChange(0, event.target.files?.[0] || null); } catch (error) { console.error(error); setStatus(`1번 파일을 불러오지 못했습니다.\n${error.message || error}`, true); } });
+    el.sourceFile2?.addEventListener('change', async (event) => { try { await handleSourceSlotChange(1, event.target.files?.[0] || null); } catch (error) { console.error(error); setStatus(`2번 파일을 불러오지 못했습니다.\n${error.message || error}`, true); } });
+    el.sourceFile3?.addEventListener('change', async (event) => { try { await handleSourceSlotChange(2, event.target.files?.[0] || null); } catch (error) { console.error(error); setStatus(`3번 파일을 불러오지 못했습니다.\n${error.message || error}`, true); } });
+    el.resumeHtmlFile?.addEventListener('change', async (event) => { await handleResumeHtml(event.target.files?.[0] || null); });
+    el.coverFile?.addEventListener('change', async (event) => { try { await handleCoverChange(event.target.files?.[0] || null); } catch (error) { console.error(error); setStatus(`표지 이미지를 적용하지 못했습니다.\n${error.message || error}`, true); } });
+
+    el.btnRender?.addEventListener('click', () => {
+      if (!state.entries.length) { setStatus('먼저 HTML 또는 EPUB 파일을 업로드해 주세요.', true); return; }
+      render({ preserveScroll: false });
+      setStatus('미리보기를 다시 렌더링했습니다.');
+    });
+    el.btnUndo?.addEventListener('click', () => undoHistory());
+    el.btnRedo?.addEventListener('click', () => redoHistory());
+    el.btnSelection?.addEventListener('click', () => {
+      state.selectionMode = !state.selectionMode;
+      if (!state.selectionMode) state.entries.forEach(v => v.selected = false);
+      render();
+      setStatus(state.selectionMode ? '선택 삭제 모드를 켰습니다.' : '선택 삭제 모드를 껐습니다.');
+    });
+    el.btnBulkDelete?.addEventListener('click', () => {
+      const targets = state.entries.filter(v => v.selected && !v.deleted);
+      if (!targets.length) { setStatus('선택된 항목이 없습니다.', true); return; }
+      pushHistory();
+      targets.forEach(v => { v.deleted = true; v.selected = false; });
+      render();
+      setStatus(`${targets.length}개 항목을 삭제했습니다.`);
+    });
+    el.pageSize?.addEventListener('change', () => { state.previewPage = 1; render({ preserveScroll: false }); });
+    el.btnPrevPage?.addEventListener('click', goPrevPage);
+    el.btnNextPage?.addEventListener('click', goNextPage);
+    el.btnSearchPage?.addEventListener('click', searchAndGoPage);
+    el.btnPageJump?.addEventListener('click', goToPageInput);
+    el.pageSearch?.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); searchAndGoPage(); } });
+    el.pageJump?.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); goToPageInput(); } });
+    el.bookTitle?.addEventListener('input', render);
+    el.bookAuthor?.addEventListener('input', render);
+    el.bookDesc?.addEventListener('input', render);
+    el.optShowOther?.addEventListener('change', () => { state.previewPage = 1; render({ preserveScroll: false }); });
+    el.optShowMain?.addEventListener('change', () => { state.previewPage = 1; render({ preserveScroll: false }); });
+    el.optShowInfo?.addEventListener('change', () => { state.previewPage = 1; render({ preserveScroll: false }); });
+    el.optShowAvatars?.addEventListener('change', render);
+    el.optEmbedImages?.addEventListener('change', render);
+    el.optSortDates?.addEventListener('change', () => { state.previewPage = 1; render({ preserveScroll: false }); });
+
+    document.addEventListener('keydown', (event) => {
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z') {
+        event.preventDefault(); undoHistory();
+      } else if (((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') || ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'z')) {
+        event.preventDefault(); redoHistory();
+      } else if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        const raw = prompt('저장 방식: 1 = 통합 HTML, 2 이상 숫자 = 분할 개수', '1');
+        if (raw === null) return;
+        const count = Number(raw);
+        if (!Number.isFinite(count) || count < 1) { setStatus('저장 방식은 1 이상의 숫자로 입력해 주세요.', true); return; }
+        if (Math.floor(count) === 1) handleHtmlDownload();
+        else handleHtmlSplitDownload(Math.floor(count));
+      }
+    });
+
+    updateHistoryButtons();
+  </script>
+
+  <script>
+    /* === v02 functional repair patch: downloads, strict dice styling, export boot === */
+    (function(){
+      const extraStyle = document.createElement('style');
+      extraStyle.textContent = `
+        .dice-outcome-critical { color:#CAFF91 !important; text-shadow:0 0 12px rgba(202,255,145,.35); }
+        .dice-outcome-amazing { color:#AAFFD5 !important; text-shadow:0 0 12px rgba(170,255,213,.30); }
+        .dice-outcome-extreme { color:#67ff8a !important; }
+        .dice-outcome-hard { color:#2fe47a !important; }
+        .dice-outcome-regular { color:#14c45d !important; }
+        .dice-outcome-fail { color:#b64b4b !important; }
+        .dice-outcome-fumble { color:#ff2121 !important; text-shadow:0 0 12px rgba(255,33,33,.28); }
+      `;
+      document.head.appendChild(extraStyle);
+    })();
+
+    function isDiceResultText(text='') {
+      if(!text) return false;
+      const t = String(text);
+      return t.includes("<=") || t.includes(") ＞");
+    }
+
+    function diceOutcomeClass(text='') {
+      const raw = String(text || '').trim();
+      if (/대실패/.test(raw)) return 'dice-outcome-fumble';
+      if (/대단한 성공/.test(raw)) return 'dice-outcome-amazing';
+      if (/대성공/.test(raw)) return 'dice-outcome-critical';
+      if (/극단적 성공/.test(raw)) return 'dice-outcome-extreme';
+      if (/어려운 성공/.test(raw)) return 'dice-outcome-hard';
+      if (/보통 성공/.test(raw)) return 'dice-outcome-regular';
+      if (/실패/.test(raw)) return 'dice-outcome-fail';
+      return '';
+    }
+
+    function renderDiceBodyHtml(text='') {
+      const raw = String(text || '').replace(/\r/g, '').trim();
+      const lines = raw.split('\n');
+      const first = escapeHtml(lines[0] || '');
+      const rest = lines.slice(1).map(v => `<div>${escapeHtml(v)}</div>`).join('');
+      const cls = diceOutcomeClass(lines[0] || '');
+      return `<span class="dice-body ${cls}">${first}${rest}</span>`;
+    }
+
+    function splitDiceActor(entry) {
+      const raw = String(entry?.text || '').trim();
+      if (entry?.diceLabelOverride) return { actor: String(entry.diceLabelOverride).trim() || '판정', text: raw };
+      const actor = String(entry?.diceActor || entry?.name || '').trim();
+      if (actor) return { actor: `${actor} - 판정`, text: raw };
+      return { actor: '판정', text: raw };
+    }
+
+    async function blobToDataUrl(blob) {
+      return await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    async function fetchAsDataUrl(url) {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`이미지를 불러오지 못했습니다: ${response.status}`);
+      return await blobToDataUrl(await response.blob());
+    }
+
+    async function maybeCompressDataUrl(src, maxW = 1200, quality = 0.78) {
+      const raw = String(src || '');
+      if (!raw.startsWith('data:image/')) return raw;
+      return await new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const ratio = Math.min(1, maxW / Math.max(1, img.width));
+          const width = Math.max(1, Math.round(img.width * ratio));
+          const height = Math.max(1, Math.round(img.height * ratio));
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.onerror = () => resolve(raw);
+        img.src = raw;
+      });
+    }
+
+    function syncCloneFormState(root) {
+      const setVal = (id, value) => {
+        const node = root.querySelector('#' + id);
+        if (!node) return;
+        node.setAttribute('value', value ?? '');
+        node.value = value ?? '';
+      };
+      const setChecked = (id, checked) => {
+        const node = root.querySelector('#' + id);
+        if (!node) return;
+        node.checked = !!checked;
+        if (checked) node.setAttribute('checked', 'checked');
+        else node.removeAttribute('checked');
+      };
+      setVal('bookTitle', el.bookTitle.value);
+      setVal('bookAuthor', el.bookAuthor.value);
+      setVal('fileName', el.fileName.value);
+      const desc = root.querySelector('#bookDesc');
+      if (desc) desc.textContent = el.bookDesc.value;
+      const pageSize = root.querySelector('#pageSize');
+      if (pageSize) pageSize.value = el.pageSize.value;
+      setChecked('optShowOther', el.optShowOther.checked);
+      setChecked('optShowMain', el.optShowMain.checked);
+      setChecked('optShowInfo', el.optShowInfo.checked);
+      setChecked('optShowAvatars', el.optShowAvatars.checked);
+      setChecked('optEmbedImages', el.optEmbedImages.checked);
+      setChecked('optSortDates', el.optSortDates.checked);
+      const reader = root.querySelector('#reader');
+      if (reader) reader.innerHTML = el.reader.innerHTML;
+    }
+
+    function buildSavedEditorHtmlWithData(exportData, previewEntries) {
+      const clone = document.documentElement.cloneNode(true);
+      syncCloneFormState(clone);
+      const setVal2 = (id, value) => { const node = clone.querySelector('#' + id); if (node) { node.setAttribute('value', value ?? ''); node.value = value ?? ''; } };
+      const setChecked2 = (id, checked) => { const node = clone.querySelector('#' + id); if (node) { if (checked) node.setAttribute('checked', 'checked'); else node.removeAttribute('checked'); node.checked = !!checked; } };
+      setVal2('bookTitle', exportData.title || el.bookTitle.value);
+      setVal2('bookAuthor', exportData.author || el.bookAuthor.value);
+      setVal2('fileName', exportData.fileName || el.fileName.value);
+      const desc2 = clone.querySelector('#bookDesc'); if (desc2) desc2.textContent = exportData.description || '';
+      const pageSize2 = clone.querySelector('#pageSize'); if (pageSize2) pageSize2.value = el.pageSize.value;
+      setChecked2('optShowOther', exportData.options?.showOther !== false);
+      setChecked2('optShowMain', exportData.options?.showMain !== false);
+      setChecked2('optShowInfo', exportData.options?.showInfo !== false);
+      setChecked2('optShowAvatars', exportData.options?.showAvatars !== false);
+      setChecked2('optEmbedImages', exportData.options?.embedImages !== false);
+      setChecked2('optSortDates', exportData.options?.sortDates !== false);
+      const reader2 = clone.querySelector('#reader'); if (reader2) reader2.innerHTML = buildPreviewHtml(buildInterleavedEntries(previewEntries, 0));
+      clone.querySelectorAll('input[type="file"]').forEach(node => node.removeAttribute('value'));
+      const existingData = clone.querySelector('#cocofolia-editor-data');
+      if (existingData) existingData.remove();
+      const dataArea = document.createElement('textarea');
+      dataArea.id = 'cocofolia-editor-data';
+      dataArea.setAttribute('data-cocofolia-editor', 'true');
+      dataArea.className = 'hidden';
+      dataArea.textContent = JSON.stringify(exportData);
+      clone.querySelector('body').appendChild(dataArea);
+      const existingBoot = clone.querySelector('#cocofolia-editor-boot');
+      if (existingBoot) existingBoot.remove();
+      const boot = document.createElement('script');
+      boot.id = 'cocofolia-editor-boot';
+      boot.textContent = `
+        window.addEventListener('DOMContentLoaded', () => {
+          try {
+            const node = document.getElementById('cocofolia-editor-data');
+            if (!node || typeof applyImportedProject !== 'function') return;
+            const data = JSON.parse(node.value || node.textContent || '{}');
+            applyImportedProject(data, data.sourceName || document.title || 'saved.html');
+          } catch (error) { console.error(error); }
+        });
+      `;
+      clone.querySelector('body').appendChild(boot);
+      return '<!DOCTYPE html>\n' + clone.outerHTML;
+    }
+
+    function buildSavedEditorHtml() {
+      const exportData = buildEditorExportData();
+      return buildSavedEditorHtmlWithData(exportData, exportData.entries || []);
+    }
+
+    function buildProjectEntriesForExport() {
+      return state.entries.filter(entry => !entry.deleted).map(entry => { const cloned = cloneEntry(entry); delete cloned.selected; return cloned; });
+    }
+
+    function splitEntriesIntoParts(entries, parts) {
+      const safeParts = Math.max(2, Math.min(20, Number(parts) || 2));
+      const chunkSize = Math.max(1, Math.ceil(entries.length / safeParts));
+      const chunks = [];
+      for (let i = 0; i < entries.length; i += chunkSize) chunks.push(entries.slice(i, i + chunkSize));
+      while (chunks.length < safeParts) chunks.push([]);
+      return chunks;
+    }
+
+    function promptSplitCount() {
+      const raw = prompt('분할 개수를 입력해 주세요. (2~20)', '3');
+      if (raw === null) return null;
+      const count = Number(raw);
+      if (!Number.isFinite(count) || count < 2 || count > 20) {
+        setStatus('분할 개수는 2~20 사이 숫자로 입력해 주세요.', true);
+        return null;
+      }
+      return Math.floor(count);
+    }
+
+    function clearPendingSaveRange(afterMessage = '') {
+      if (!state.pendingSaveUntilId) return;
+      state.pendingSaveUntilId = null;
+      if (afterMessage) setStatus(afterMessage);
+      render();
+    }
+
+
+    function downloadBlob(blob, fileName) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function buildCleanExportDocument(entries) {
+      const html = buildPreviewHtml(entries);
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      doc.querySelectorAll('.edit-tools, .message-select, .insert-slot, .avatar-edit, .name-edit-btn').forEach(node => node.remove());
+      doc.querySelectorAll('.editable-wrap').forEach(node => node.classList.remove('selected'));
+      return doc;
+    }
+
+    function buildExportCss() {
+      return `
+        html, body { margin:0; padding:0; background:#0f0f0f; color:#ffffff; }
+        body, div, p, span, li, td, strong { color:#ffffff; }
+        body { font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif; line-height:1.68; }
+        .ebook-frame { max-width:980px; margin:0 auto; background:#2c2c2cde; color:#fff; }
+        .ebook-cover { position:relative; padding:28px 26px 22px; border-bottom:1px solid rgba(255,255,255,.08); background:linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.015)); }
+        .ebook-cover.has-cover { padding:0; }
+        .cover-visual { width:100%; aspect-ratio:16/9; object-fit:cover; display:block; }
+        .cover-meta { padding:28px 26px 22px; }
+        .ebook-cover h2 { margin:0 0 6px; font-size:30px; line-height:1.2; color:#fff; }
+        .ebook-cover p { margin:0; color:#d2d2d2; white-space:pre-line; }
+        .ebook-byline { margin-top:12px !important; color:#d7d7d7 !important; font-size:14px; }
+        .ccfolia-wrap { padding:10px 18px 22px; background-color:#2c2c2cde; color:#fff; }
+        .message-divider { margin:0; padding:0; border:0; border-top:1px solid rgba(255,255,255,.08); }
+        .message { width:100%; box-sizing:border-box; text-align:left; word-break:break-all; overflow-wrap:anywhere; }
+        .message.main { display:flex; gap:15px; align-items:flex-start; padding:12px 0; }
+        .message.other { padding:6px 0 6px 48px; margin:4px 0; }
+        .message.info, .message.desc, .message.dice { display:flex; justify-content:center; padding:12px 0; }
+        .message.system-main { display:block; text-align:center; padding:12px 0; }
+        .avatar { flex-shrink:0; width:40px; height:40px; overflow:hidden; background:rgba(0,0,0,.2); border-radius:5px; display:flex; align-items:center; justify-content:center; color:#ddd; font-size:12px; }
+        .avatar img { width:100%; height:100%; object-fit:cover; object-position:top center; display:block; }
+        .message-content { flex:1 1 0%; min-width:0; }
+        .meta-line { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:4px; }
+        .speaker { padding:3px; font-weight:700; }
+        .speaker.system { color:#bfbfbf !important; }
+        .speaker.other-name-gray, .msg-other-name { color:#9f9f9f !important; font-weight:700; font-size:11px; }
+        .speaker-wrap, .other-name-wrap, .dice-pill-wrap { position:relative; display:inline-flex; align-items:center; gap:0; }
+        .speaker.info-name { color:#ff73b7 !important; }
+        .msg-other-prefix, .other-prefix { white-space:nowrap; display:inline-block; }
+        .date { color:#999; font-size:12px; }
+        .channel { color:#6c6c6c; font-size:12px; }
+        .msg-text, .msg-other-box { white-space:pre-line; word-break:break-word; overflow-wrap:break-word; line-height:1.72; font-size:14px; color:#fff; }
+        .msg-other-box { font-size:12px; }
+        .msg-other-box { display:inline-block; min-height:36px; width:fit-content; max-width:min(720px, calc(100% - 16px)); padding:8px 11px; border-radius:8px; background:#4b4b4b; color:#d3d3d3; vertical-align:middle; white-space:pre-wrap; word-break:keep-all; overflow-wrap:break-word; }
+        .secret-room-text .message-content { background:#1b1b1b; border-radius:12px; padding:10px 12px; }
+        .secret-room-text .msg-other-box { background:#1b1b1b !important; color:#8a8a8a !important; }
+        .secret-room-text, .secret-room-text .speaker, .secret-room-text .msg-text, .secret-room-text .msg-other-box, .secret-room-text .channel, .secret-room-text .date { color:#8a8a8a !important; }
+        .secret-room-text .channel, .secret-room-text .date { color:#666 !important; }
+        .message.info .message-content, .message.dice .message-content { width:100%; text-align:center; color:#ddd; font-style:italic; font-weight:700; }
+        .message.desc .message-content { width:100%; text-align:center; color:#ddd; font-style:normal; font-weight:700; }
+        .message.system-main .message-content, .system-center { width:100%; text-align:center; color:#b7b7b7 !important; }
+        .inserted-image { margin:14px auto; text-align:center; }
+        .inserted-image img { max-width:100%; border-radius:14px; display:block; margin:0 auto; }
+        .music-card { margin:14px auto; display:flex; align-items:center; justify-content:center; }
+        .music-link { display:inline-flex; align-items:center; gap:10px; padding:10px 16px; border-radius:999px; background:#9feccf; color:#111 !important; text-decoration:none; font-weight:700; }
+        .music-icon, .music-play { color:#ff9b3d !important; }
+        .music-name { color:#111 !important; }
+        .dice-row { display:flex; align-items:center; gap:12px; padding:4px 0; }
+        .dice-pill { display:inline-flex; align-items:center; justify-content:center; padding:9px 14px; min-height:40px; border-radius:999px; background:#030303; color:#fff !important; font-weight:800; white-space:nowrap; }
+        .dice-body { font-weight:800; line-height:1.55; word-break:break-all; color:#fff; white-space:pre-line; }
+        .dice-outcome-critical { color:#CAFF91 !important; text-shadow:0 0 12px rgba(202,255,145,.35); }
+        .dice-outcome-amazing { color:#AAFFD5 !important; text-shadow:0 0 12px rgba(170,255,213,.30); }
+        .dice-outcome-extreme { color:#67ff8a !important; }
+        .dice-outcome-hard { color:#2fe47a !important; }
+        .dice-outcome-regular { color:#14c45d !important; }
+        .dice-outcome-fail { color:#b64b4b !important; }
+        .dice-outcome-fumble { color:#ff2121 !important; text-shadow:0 0 12px rgba(255,33,33,.28); }
+        .highlight-time { color:#f8f04b !important; font-weight:800; }
+        .highlight-sanity { color:#ff4141 !important; font-weight:800; }
+        .highlight-check { color:#93ff3d !important; font-weight:800; }
+        .highlight-battle { color:#ff9a2f !important; font-weight:800; }
+        .highlight-investigation { color:#ffbc7b !important; font-weight:800; }
+        .highlight-chase { color:#bf68ff !important; font-weight:800; }
+        .highlight-chapter { color:#66ffd9 !important; font-weight:800; }
+      `;
+    }
+
+    async function buildEpub(lightMode = false) {
+      if (!window.JSZip) throw new Error('EPUB 생성에는 JSZip가 필요합니다.');
+      const entries = state.pendingSaveUntilId ? getPendingSaveEntries() : baseFilteredEntries();
+      const exportDoc = buildCleanExportDocument(entries);
+      const bodyNode = exportDoc.body.firstElementChild || exportDoc.body;
+      const css = buildExportCss();
+      if (lightMode) {
+        const imgs = Array.from(exportDoc.querySelectorAll('img'));
+        for (const img of imgs) {
+          const src = img.getAttribute('src') || '';
+          try {
+            if (src.startsWith('data:image/')) img.setAttribute('src', await maybeCompressDataUrl(src));
+          } catch (error) {
+            console.warn('image compress failed', error);
+          }
+        }
+      }
+      const xhtml = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="ko" xml:lang="ko">
+<head>
+  <meta charset="UTF-8"/>
+  <title>${escapeHtml(el.bookTitle.value.trim() || '코코포리아 세션 로그')}</title>
+  <link rel="stylesheet" type="text/css" href="../styles/style.css"/>
+</head>
+<body>
+${bodyNode.outerHTML}
+
+</body>
+</html>`;
+      const nav = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="ko" xml:lang="ko">
+<head><meta charset="UTF-8"/><title>목차</title></head>
+<body>
+  <nav epub:type="toc" xmlns:epub="http://www.idpf.org/2007/ops">
+    <h1>${escapeHtml(el.bookTitle.value.trim() || '코코포리아 세션 로그')}</h1>
+    <ol><li><a href="text/chapter1.xhtml">세션 로그</a></li></ol>
+  </nav>
+</body>
+</html>`;
+      const coverData = state.coverDataUrl || '';
+      const hasCover = !!coverData;
+      const manifestCover = hasCover ? `<item id="cover-image" href="images/cover.jpg" media-type="image/jpeg" properties="cover-image"/>` : '';
+      const metaCover = hasCover ? `<meta name="cover" content="cover-image"/>` : '';
+      const opf = `<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" unique-identifier="bookid" version="3.0" xml:lang="ko">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:identifier id="bookid">urn:uuid:${crypto.randomUUID ? crypto.randomUUID() : ('book-' + Date.now())}</dc:identifier>
+    <dc:title>${escapeHtml(el.bookTitle.value.trim() || '코코포리아 세션 로그')}</dc:title>
+    <dc:language>ko</dc:language>
+    <dc:creator>${escapeHtml(el.bookAuthor.value.trim() || 'TRPG Session Log')}</dc:creator>
+    <dc:description>${escapeHtml(el.bookDesc.value || '')}</dc:description>
+    ${metaCover}
+  </metadata>
+  <manifest>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+    <item id="chapter1" href="text/chapter1.xhtml" media-type="application/xhtml+xml"/>
+    <item id="style" href="styles/style.css" media-type="text/css"/>
+    ${manifestCover}
+  </manifest>
+  <spine>
+    <itemref idref="chapter1"/>
+  </spine>
+</package>`;
+      const zip = new JSZip();
+      zip.file('mimetype', 'application/epub+zip', { compression: 'STORE' });
+      zip.folder('META-INF').file('container.xml', `<?xml version="1.0" encoding="UTF-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>`);
+      const oebps = zip.folder('OEBPS');
+      oebps.file('content.opf', opf);
+      oebps.file('nav.xhtml', nav);
+      oebps.folder('text').file('chapter1.xhtml', xhtml);
+      oebps.folder('styles').file('style.css', css);
+      oebps.folder('data').file('session.json', JSON.stringify(buildEditorExportData(entries)));
+      if (hasCover && coverData.startsWith('data:image/')) {
+        const base64 = coverData.split(',')[1] || '';
+        oebps.folder('images').file('cover.jpg', base64, { base64: true });
+      }
+      return await zip.generateAsync({ type: 'blob', mimeType: 'application/epub+zip', compression: 'DEFLATE', compressionOptions: { level: lightMode ? 9 : 6 } });
+    }
+
+    async function handleHtmlDownload() {
+      try {
+        if (!state.entries.length) return setStatus('먼저 HTML 또는 EPUB 파일을 업로드해 주세요.', true);
+        const saveEntries = getPendingSaveEntries();
+        const exportData = buildEditorExportData(saveEntries);
+        const html = buildSavedEditorHtmlWithData(exportData, saveEntries);
+        downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `${slugify(el.fileName.value)}.html`);
+        const usedRange = !!state.pendingSaveUntilId;
+        setStatus(`정리된 HTML 다운로드를 시작했습니다.${usedRange ? ' 지정한 범위까지만 저장합니다.' : ''}`);
+        if (usedRange) clearPendingSaveRange('지정한 범위까지만 저장을 완료했습니다.');
+      } catch (error) {
+        console.error(error);
+        setStatus(`HTML 다운로드 중 오류가 발생했습니다.\n${error.message || error}`, true);
+      }
+    }
+
+    async function handleHtmlSplitDownload() {
+      try {
+        if (!state.entries.length) return setStatus('먼저 HTML 또는 EPUB 파일을 업로드해 주세요.', true);
+        const count = promptSplitCount();
+        if (!count) return;
+        const exportEntries = getPendingSaveEntries();
+        const chunks = splitEntriesIntoParts(exportEntries, count);
+        const baseName = slugify(el.fileName.value) || 'cocofolia-log';
+        const common = buildEditorExportData(exportEntries);
+        chunks.forEach((chunk, index) => {
+          const partNo = index + 1;
+          const partData = {
+            ...common,
+            entries: chunk,
+            sourceName: `${baseName}_part${partNo}-of-${chunks.length}.html`,
+            fileName: `${baseName}_part${partNo}-of-${chunks.length}`
+          };
+          const html = buildSavedEditorHtmlWithData(partData, chunk);
+          downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `${baseName}_part${partNo}-of-${chunks.length}.html`);
+        });
+        const usedRange = !!state.pendingSaveUntilId;
+        setStatus(`HTML ${chunks.length}분할 다운로드를 시작했습니다.${usedRange ? ' 지정한 범위까지만 저장합니다.' : ''}`);
+        if (usedRange) clearPendingSaveRange('지정한 범위까지만 분할 저장을 완료했습니다.');
+      } catch (error) {
+        console.error(error);
+        setStatus(`HTML 분할 다운로드 중 오류가 발생했습니다.
+${error.message || error}`, true);
+      }
+    }
+
+    async function handleEpubDownload(lightMode = false) {
+      try {
+        if (!state.entries.length) return setStatus('먼저 HTML 또는 EPUB 파일을 업로드해 주세요.', true);
+        setStatus(lightMode ? '경량 EPUB을 만드는 중입니다...' : 'EPUB을 만드는 중입니다...');
+        const blob = await buildEpub(lightMode);
+        downloadBlob(blob, `${slugify(el.fileName.value)}${lightMode ? '-light' : ''}.epub`);
+        setStatus(lightMode ? '경량 EPUB 다운로드를 시작했습니다.' : 'EPUB 다운로드를 시작했습니다.');
+      } catch (error) {
+        console.error(error);
+        setStatus(`EPUB 다운로드 중 오류가 발생했습니다.\n${error.message || error}`, true);
+      }
+    }
+
+    if (el.btnHtml) el.btnHtml.onclick = (event) => { event.preventDefault(); handleHtmlDownload(); };
+    if (el.btnQuickHtml) el.btnQuickHtml.onclick = (event) => { event.preventDefault(); handleHtmlDownload(); };
+    if (el.btnHtmlSplit) el.btnHtmlSplit.onclick = (event) => { event.preventDefault(); handleHtmlSplitDownload(); };
+    if (el.btnQuickHtmlSplit) el.btnQuickHtmlSplit.onclick = (event) => { event.preventDefault(); handleHtmlSplitDownload(); };
+    if (el.btnClearSaveRange) el.btnClearSaveRange.onclick = (event) => { event.preventDefault(); clearPendingSaveRange('저장 범위 지정을 해제했습니다.'); };
+    if (el.btnEpub) el.btnEpub.onclick = (event) => { event.preventDefault(); handleEpubDownload(false); };
+    if (el.btnEpubLight) el.btnEpubLight.onclick = (event) => { event.preventDefault(); handleEpubDownload(true); };
+
+
+    document.querySelectorAll('input[name="gmStyleMode"]').forEach(node => {
+      node.addEventListener('change', updateGmStyleSummary);
+    });
+    if (el.gmStyleKind) el.gmStyleKind.addEventListener('input', updateGmStyleSummary);
+    if (el.gmStyleBold) el.gmStyleBold.addEventListener('change', updateGmStyleSummary);
+    if (el.gmStyleItalic) el.gmStyleItalic.addEventListener('change', updateGmStyleSummary);
+    if (el.gmStyleFontSize) el.gmStyleFontSize.addEventListener('input', updateGmStyleSummary);
+    if (el.gmStyleAlign) el.gmStyleAlign.addEventListener('input', updateGmStyleSummary);
+    if (el.gmStyleClose) el.gmStyleClose.addEventListener('click', closeGmStyleModal);
+    if (el.gmStyleModal) {
+      el.gmStyleModal.addEventListener('click', (event) => {
+        if (event.target === el.gmStyleModal) closeGmStyleModal();
+      });
+    }
+    if (el.gmStyleReset) {
+      el.gmStyleReset.addEventListener('click', () => {
+        resetGmStyleDraft();
+      });
+    }
+    if (el.gmStyleSave) {
+      el.gmStyleSave.addEventListener('click', () => {
+        const entry = entryById(state.gmStyleModalId);
+        if (!entry) return closeGmStyleModal();
+        const checked = document.querySelector('input[name="gmStyleMode"]:checked');
+        const selectedMode = checked?.value || (entry.isGM ? 'auto' : 'plain');
+        const selectedKind = el.gmStyleKind?.value || '';
+        const detectedKind = detectHighlightKind(entry.text || '');
+        pushHistory();
+        entry.gmStyleMode = selectedMode;
+        entry.gmStyleKind = selectedKind;
+        entry.gmStyleOverride = selectedMode === 'auto' && !!selectedKind && selectedKind !== detectedKind;
+        entry.gmBold = !!el.gmStyleBold?.checked;
+        entry.gmItalic = !!el.gmStyleItalic?.checked;
+        entry.gmFontSize = Math.max(10, Math.min(40, Number(el.gmStyleFontSize?.value || 13))) || 13;
+        entry.gmAlign = ['left','center','right'].includes(el.gmStyleAlign?.value) ? el.gmStyleAlign.value : 'left';
+        if (selectedMode === 'plain') {
+          entry.gmStyleOverride = false;
+        }
+        if (selectedMode === 'manual') {
+          entry.gmStyleOverride = false;
+        }
+        closeGmStyleModal();
+        render();
+      });
+    }
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && el.gmStyleModal?.classList.contains('open')) closeGmStyleModal();
+    });
+
+
+      </script>
+
+
+</body>
+</html>
